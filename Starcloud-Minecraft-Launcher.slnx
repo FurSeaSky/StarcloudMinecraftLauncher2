@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/Starcloud.App/Starcloud.App.csproj" />
+  <Project Path="src/Starcloud.Kernel/Starcloud.Kernel.csproj" />
+</Solution>
