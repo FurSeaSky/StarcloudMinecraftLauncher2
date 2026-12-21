@@ -1,22 +1,40 @@
 using Starcloud.Kernel.KernelConsts;
+using Starcloud.Kernel.KernelFeatures.KernelUpdate;
 
 namespace Starcloud.Kernel.KernelFeatures;
 
-public class CheckUpdate
+public sealed record UpdateCheckResult(
+    UpdateManifest Manifest,
+    Uri ManifestUrl,
+    bool FellBackToRelease,
+    string CurrentVersion,
+    bool HasUpdate);
+
+public interface IUpdateChecker
 {
-    public bool HasUpdate()
+    Task<UpdateCheckResult> CheckAsync(KernelWebAddressConsts.UpdateType type, CancellationToken cancellationToken = default);
+}
+
+public sealed class CheckUpdate : IUpdateChecker
+{
+    private readonly IUpdateManifestSource _source;
+    private readonly Func<string> _currentVersion;
+
+    public CheckUpdate(IUpdateManifestSource source, Func<string> currentVersion)
     {
-        return false;
+        _source = source;
+        _currentVersion = currentVersion;
     }
 
-    public KernelWebAddressConsts.UpdateType getSelectUpdateType()
+    public async Task<UpdateCheckResult> CheckAsync(KernelWebAddressConsts.UpdateType type, CancellationToken cancellationToken = default)
     {
-        return KernelWebAddressConsts.UpdateType.LATEST;
-    }
-
-
-    public void Update(KernelWebAddressConsts.UpdateType ut = KernelWebAddressConsts.UpdateType.LATEST)
-    {
-        
+        var fetched = await _source.FetchAsync(type, cancellationToken);
+        var current = _currentVersion();
+        return new UpdateCheckResult(
+            fetched.Manifest,
+            fetched.ManifestUrl,
+            fetched.FellBackToRelease,
+            current,
+            UpdateVersionComparer.IsNewer(fetched.Manifest.Version, current));
     }
 }

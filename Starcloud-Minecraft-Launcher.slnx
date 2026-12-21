@@ -2,4 +2,7 @@
   <Project Path="src/ServiceZygote/ServiceZygote.csproj" />
   <Project Path="src/Starcloud.App/Starcloud.App.csproj" />
   <Project Path="src/Starcloud.Kernel/Starcloud.Kernel.csproj" />
+  <Folder Name="/test/">
+    <Project Path="test/Starcloud.Kernel.Tests/Starcloud.Kernel.Tests.csproj" />
+  </Folder>
 </Solution>
