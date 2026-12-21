@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>Starcloud.Plugin.UI</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Starcloud.Frontend.Abstractions\Starcloud.Frontend.Abstractions.csproj" />
+    <ProjectReference Include="..\Starcloud.Plugin.Abstractions\Starcloud.Plugin.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

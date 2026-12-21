@@ -1,4 +1,5 @@
 using ServiceZygote.Communication;
+using Starcloud.Plugin.Abstractions.Communication;
 using ServiceZygote.Diagnostics;
 using ServiceZygote.Discovery;
 using ServiceZygote.Lifecycle;
@@ -59,12 +60,21 @@ public sealed class ZygoteHost
         _reports = reports ?? new StartupReportBuilder();
         var serviceRegistry = services ?? new ServiceRegistry();
         var eventBus = events ?? new EventBus();
-        var runtimeRegistry = runtimes ?? options.RuntimeRegistry ?? new RuntimeRegistry();
+        var runtimeRegistry = runtimes ?? options.RuntimeRegistry ?? CreateDefaultRuntimes();
         RuntimeRegistry = runtimeRegistry;
         _lifecycle = new PluginLifecycleManager(runtimeRegistry, serviceRegistry, eventBus, options.DataRoot, options.Log);
         Services = serviceRegistry;
         Events = eventBus;
         Communication = new CommunicationHub();
+        serviceRegistry.Register<ICommunicationHub>(Communication);
+    }
+
+    private static RuntimeRegistry CreateDefaultRuntimes()
+    {
+        var registry = new RuntimeRegistry();
+        registry.Register(new DotNetRuntimeAdapter());
+        registry.Register(new DotNetRuntimeAdapter(PluginRuntimeType.Frontend));
+        return registry;
     }
 
     public PluginRegistry Registry => _registry;

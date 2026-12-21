@@ -6,9 +6,9 @@ using Starcloud.Plugin.Abstractions.Runtime;
 
 namespace ServiceZygote.Runtime;
 
-public sealed class DotNetRuntimeAdapter : IPluginRuntimeAdapter
+public sealed class DotNetRuntimeAdapter(PluginRuntimeType runtimeType = PluginRuntimeType.DotNet) : IPluginRuntimeAdapter
 {
-    public PluginRuntimeType RuntimeType => PluginRuntimeType.DotNet;
+    public PluginRuntimeType RuntimeType => runtimeType;
 
     public Task<IRuntimePluginHandle> LoadAsync(PluginDescriptor descriptor, CancellationToken cancellationToken = default)
     {
