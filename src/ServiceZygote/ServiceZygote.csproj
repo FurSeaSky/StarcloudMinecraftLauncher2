@@ -6,4 +6,9 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+
+  <ItemGroup>
+    <ProjectReference Include="..\Starcloud.Plugin.Abstractions\Starcloud.Plugin.Abstractions.csproj" />
+  </ItemGroup>
+
 </Project>
