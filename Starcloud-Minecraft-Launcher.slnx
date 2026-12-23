@@ -1,6 +1,6 @@
 <Solution>
   <Project Path="src/ServiceZygote/ServiceZygote.csproj" />
-  <Project Path="src/Starcloud.App/Starcloud.App.csproj" />
+  <Project Path="src/Starcloud.UI.Host/Starcloud.UI.Host.csproj" />
   <Project Path="src/Starcloud.Plugin.Abstractions/Starcloud.Plugin.Abstractions.csproj" />
   <Project Path="src/Starcloud.Kernel/Starcloud.Kernel.csproj" />
   <Project Path="src/Starcloud.Frontend.Abstractions/Starcloud.Frontend.Abstractions.csproj" />
@@ -9,5 +9,6 @@
     <Project Path="test/Starcloud.Kernel.Tests/Starcloud.Kernel.Tests.csproj" />
     <Project Path="test/Starcloud.Zygote.Tests/Starcloud.Zygote.Tests.csproj" />
     <Project Path="test/Starcloud.Frontend.Tests/Starcloud.Frontend.Tests.csproj" />
+    <Project Path="test/Starcloud.UI.Host.Tests/Starcloud.UI.Host.Tests.csproj" />
   </Folder>
 </Solution>

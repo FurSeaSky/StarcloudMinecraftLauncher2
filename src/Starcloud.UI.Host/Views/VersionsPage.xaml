@@ -1,0 +1,182 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="clr-namespace:Stellaria.Controls.Controls;assembly=Stellaria.Controls"
+             xmlns:ctrl="clr-namespace:Starcloud.UI.Host.Views.Controls"
+             x:Class="Starcloud.UI.Host.Views.VersionsPage" x:CompileBindings="False"
+             Foreground="{DynamicResource AppTextBrush}">
+    <UserControl.Styles>
+        <Style Selector="ListBox.localVersions ListBoxItem">
+            <Setter Property="Padding" Value="0"/><Setter Property="Margin" Value="0,1"/>
+            <Setter Property="MinHeight" Value="64"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.15"/>
+                </Transitions>
+            </Setter>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" CornerRadius="10">
+                        <Grid>
+                            <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox.localVersions ListBoxItem:selected"><Setter Property="Background" Value="Transparent"/></Style>
+        <!-- 选择条由 StellariaList 覆盖层绘制（可跨行滑动），隐藏 ListBoxItem 自带的静态指示条。 -->
+        <Style Selector="ListBox.localVersions ListBoxItem /template/ Border#SelectionIndicator"><Setter Property="IsVisible" Value="False"/></Style>
+        <Style Selector="ListBox.localVersions ListBoxItem:pointerover">
+            <Setter Property="Background" Value="#08000000"/>
+        </Style>
+        <Style Selector="ListBox.localVersions /template/ ScrollViewer /template/ ScrollBar:vertical">
+            <Setter Property="Opacity" Value="0"/>
+        </Style>
+        <Style Selector="ListBox.localVersions:pointerover /template/ ScrollViewer /template/ ScrollBar:vertical">
+            <Setter Property="Opacity" Value="1"/>
+        </Style>
+        <Style Selector="TextBox.versionToolbarInput">
+            <Setter Property="PlaceholderForeground" Value="{DynamicResource AppSecondaryTextBrush}"/>
+        </Style>
+        <Style Selector="TextBox.versionToolbarInput /template/ TextBlock#PART_Placeholder">
+            <Setter Property="Opacity" Value="1"/>
+        </Style>
+        <Style Selector="Button.toolbar">
+            <Setter Property="Height" Value="36"/><Setter Property="CornerRadius" Value="10"/><Setter Property="Padding" Value="12,6"/>
+            <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/><Setter Property="BorderThickness" Value="1"/>
+        </Style>
+        <Style Selector="Button.toolbar:pointerover"><Setter Property="Background" Value="#F5FFFFFF"/></Style>
+        <Style Selector="Button.toolbar:pressed"><Setter Property="Background" Value="#DFFFFFFF"/></Style>
+        <Style Selector="Button.dirAction">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="6,0"/>
+        </Style>
+        <Style Selector="Button.dirAction:pointerover"><Setter Property="Background" Value="#08000000"/></Style>
+        <Style Selector="TextBlock.dirName.selected"><Setter Property="Foreground" Value="{DynamicResource AppAccentBrush}"/></Style>
+        <Style Selector="TextBox.versionToolbarInput, ComboBox.versionToolbarInput">
+            <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/><Setter Property="BorderThickness" Value="1"/>
+        </Style>
+    </UserControl.Styles>
+    <Grid Margin="24" MaxWidth="1280" HorizontalAlignment="Stretch" RowDefinitions="Auto,*">
+        <Grid.Transitions>
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.3" Easing="CubicEaseOut"/>
+            </Transitions>
+        </Grid.Transitions>
+        <Grid Grid.Row="1" ColumnDefinitions="260,24,*">
+            <!-- 左栏：文件夹列表 + 添加/导入。 -->
+            <s:AcrylicBorder Classes="surface" Background="{DynamicResource AppSurfaceBrush}" TintOpacity="{DynamicResource AppAcrylicTintOpacity}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="16" Padding="8">
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <Grid ColumnDefinitions="*,Auto" Margin="8,2,4,6">
+                        <TextBlock Text="文件夹列表" FontSize="12" Foreground="{DynamicResource AppSecondaryTextBrush}" VerticalAlignment="Center"/>
+                    </Grid>
+                    <ListBox x:Name="DirectoryList" Grid.Row="1" SelectionChanged="Directory_SelectionChanged"
+                             Background="Transparent" BorderThickness="0" Padding="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="文件夹列表">
+                        <ListBox.Styles>
+                            <Style Selector="ListBox#DirectoryList ListBoxItem">
+                                <Setter Property="Padding" Value="0"/>
+                                <Setter Property="Margin" Value="0,1"/>
+                                <Setter Property="Background" Value="Transparent"/>
+                                <Setter Property="Template">
+                                    <ControlTemplate>
+                                        <Border Background="{TemplateBinding Background}" CornerRadius="8" Padding="0,6">
+                                            <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                              HorizontalContentAlignment="Stretch"/>
+                                        </Border>
+                                    </ControlTemplate>
+                                </Setter>
+                            </Style>
+                            <Style Selector="ListBox#DirectoryList ListBoxItem:pointerover"><Setter Property="Background" Value="#08000000"/></Style>
+                            <Style Selector="ListBox#DirectoryList ListBoxItem:selected"><Setter Property="Background" Value="#10FFD322"/></Style>
+                        </ListBox.Styles>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid ColumnDefinitions="3,9,*">
+                                    <Grid.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="重命名备注" Click="RenameDirectory_Click"/>
+                                            <MenuItem Header="移除此目录" Click="RemoveDirectory_Click"/>
+                                        </ContextMenu>
+                                    </Grid.ContextMenu>
+                                    <Border Width="3" Height="30" CornerRadius="2" Background="{DynamicResource AppAccentBrush}"
+                                            IsVisible="{Binding IsCurrent}" VerticalAlignment="Center"/>
+                                    <StackPanel Grid.Column="2" Spacing="2">
+                                        <TextBlock Text="{Binding Name}" Classes="dirName" Classes.selected="{Binding IsCurrent}"
+                                                   FontSize="13" FontWeight="Medium" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Path}" FontSize="11" Foreground="{DynamicResource AppSecondaryTextBrush}"
+                                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}"/>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <StackPanel Grid.Row="2" Margin="4,10,4,2" Spacing="2">
+                        <TextBlock Text="添加或导入" FontSize="11" Foreground="{DynamicResource AppSecondaryTextBrush}" Margin="6,0,0,4"/>
+                        <Button Classes="dirAction" Click="AddDirectory_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Grid Width="18" Height="18" VerticalAlignment="Center">
+                                    <Ellipse Stroke="{DynamicResource AppSecondaryTextBrush}" StrokeThickness="1.3"/>
+                                    <Path Data="M9,5.2 V12.8 M5.2,9 H12.8" Stroke="{DynamicResource AppSecondaryTextBrush}" StrokeThickness="1.3" StrokeLineCap="Round"/>
+                                </Grid>
+                                <TextBlock Text="添加 .minecraft 文件夹" FontSize="13" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="dirAction" Click="ImportPack_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Grid Width="18" Height="18" VerticalAlignment="Center">
+                                    <Ellipse Stroke="{DynamicResource AppSecondaryTextBrush}" StrokeThickness="1.3"/>
+                                    <Path Data="M9,4.6 V12 M5.8,8.8 L9,12 L12.2,8.8" Stroke="{DynamicResource AppSecondaryTextBrush}" StrokeThickness="1.3" StrokeLineCap="Round" StrokeJoin="Round"/>
+                                </Grid>
+                                <TextBlock Text="导入整合包" FontSize="13" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </s:AcrylicBorder>
+            <!-- 右栏：当前目录的版本。 -->
+        <s:AcrylicBorder Grid.Column="2" Classes="surface" Background="{DynamicResource AppSurfaceBrush}" TintOpacity="{DynamicResource AppAcrylicTintOpacity}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="16" Padding="4">
+            <Grid ClipToBounds="True">
+                <s:StellariaList x:Name="VersionList" Classes="localVersions" ItemsSource="{Binding FilteredVersions}" SelectedItem="{Binding VersionsSelection, Mode=TwoWay}"
+                                ItemFeatherEnter="False" ShowSelectionBar="False" SelectionBarBrush="#FFD322" Background="Transparent" BorderThickness="0" Padding="0"
+                                ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.AllowAutoHide="True"
+                                AutomationProperties.Name="已安装版本列表" Tapped="Version_Tapped">
+                    <s:StellariaList.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></s:StellariaList.ItemsPanel>
+                    <s:StellariaList.ItemTemplate><DataTemplate><ctrl:LocalVersionRow Detailed="True"/></DataTemplate></s:StellariaList.ItemTemplate>
+                </s:StellariaList>
+                <!-- 选中条画在列表之上、同属一个 Grid：随列表区域裁剪，跨行滑动由 ListSelectionBar 补间。 -->
+                <ctrl:ListSelectionBar Target="{Binding #VersionList}" Width="3" Height="32" CornerRadius="2"
+                                       Background="{DynamicResource AppAccentBrush}"/>
+                <StackPanel IsVisible="{Binding VersionsIsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="360" Spacing="12">
+                    <Path Width="36" Height="36" Stretch="Uniform" Stroke="{DynamicResource AppSecondaryTextBrush}" StrokeThickness="1.3" Opacity="0.45" HorizontalAlignment="Center" Data="M2,5 Q2,3 4,3 H8 L10,5 H18 Q20,5 20,7 V17 Q20,19 18,19 H4 Q2,19 2,17 Z M2,8 H20"/>
+                    <TextBlock Text="{Binding VersionsEmptyTitle}" FontSize="16" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding VersionsEmptyHint}" FontSize="12" Foreground="{DynamicResource AppSecondaryTextBrush}" TextWrapping="Wrap" TextAlignment="Center"/>
+                    <Button Content="前往下载" Click="Download_Click" HorizontalAlignment="Center"/>
+                </StackPanel>
+                <ProgressBar IsVisible="{Binding IsRefreshing}" IsIndeterminate="True" Height="2" VerticalAlignment="Top"/>
+            </Grid>
+        </s:AcrylicBorder>
+        </Grid>
+        <Border Grid.RowSpan="2" Background="#55000000" IsVisible="{Binding HasPendingDeletion}" CornerRadius="16">
+            <Border Classes="surface" Background="{DynamicResource AppSurfaceBrush}" CornerRadius="16" Padding="24" MaxWidth="480" Margin="16" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel Spacing="16">
+                    <TextBlock Text="删除此版本？" FontSize="20" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding DeletionDescription}" TextWrapping="Wrap" FontSize="13"/>
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                        <Button Content="取消" Command="{Binding CancelDeleteCommand}"/>
+                        <Button Content="永久删除" Command="{Binding ConfirmDeleteCommand}" Background="#C42B1C" Foreground="White"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Border>
+    </Grid>
+</UserControl>
+

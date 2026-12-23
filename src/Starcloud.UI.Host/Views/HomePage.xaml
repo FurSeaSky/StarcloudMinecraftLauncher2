@@ -1,0 +1,249 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="clr-namespace:Stellaria.Controls.Controls;assembly=Stellaria.Controls"
+             xmlns:ctrl="clr-namespace:Starcloud.UI.Host.Views.Controls"
+             x:Class="Starcloud.UI.Host.Views.HomePage" x:CompileBindings="False"
+             Foreground="{DynamicResource AppTextBrush}">
+    <UserControl.Styles>
+        <Style Selector="Button.quiet">
+            <Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="6"/><Setter Property="MinWidth" Value="28"/>
+            <Setter Property="MinHeight" Value="28"/><Setter Property="CornerRadius" Value="8"/>
+        </Style>
+        <Style Selector="ListBox.localVersions ListBoxItem">
+            <Setter Property="Padding" Value="0"/><Setter Property="Margin" Value="0,1"/>
+            <Setter Property="MinHeight" Value="60"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.15"/>
+                </Transitions>
+            </Setter>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" CornerRadius="10">
+                        <Grid>
+                            <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox.localVersions ListBoxItem:selected"><Setter Property="Background" Value="#10FFD322"/></Style>
+        <!-- 选择条由 StellariaList 覆盖层绘制（可跨行滑动），隐藏 ListBoxItem 自带的静态指示条。 -->
+        <Style Selector="ListBox.localVersions ListBoxItem /template/ Border#SelectionIndicator"><Setter Property="IsVisible" Value="False"/></Style>
+        <Style Selector="ListBox.localVersions ListBoxItem:pointerover">
+            <Setter Property="Background" Value="#08000000"/>
+        </Style>
+        <Style Selector="ListBox.localVersions /template/ ScrollViewer /template/ ScrollBar:vertical">
+            <Setter Property="Opacity" Value="0"/>
+        </Style>
+        <Style Selector="ListBox.localVersions:pointerover /template/ ScrollViewer /template/ ScrollBar:vertical">
+            <Setter Property="Opacity" Value="1"/>
+        </Style>
+        <Style Selector="Button.launch">
+            <Setter Property="Background" Value="{DynamicResource AppAccentBrush}"/><Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderThickness" Value="1"/><Setter Property="BorderBrush" Value="{DynamicResource AppLaunchBorderBrush}"/><Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.switchAccount">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.18" Easing="CubicEaseOut"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Grid.accountSwitcher:pointerover > Button.switchAccount"><Setter Property="Opacity" Value="1" /></Style>
+        <Style Selector="Button.switchAccount:focus-visible"><Setter Property="Opacity" Value="1" /></Style>
+        <Style Selector=":is(Border).layoutSelected"><Setter Property="BorderBrush" Value="#FFD322"/></Style>
+        <Style Selector="ListBox#AccountModeBar > ListBoxItem"><Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/></Style>
+        <Style Selector="ListBox#AccountModeBar > ListBoxItem:selected /template/ ContentPresenter">
+            <Setter Property="TextElement.Foreground" Value="White"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+        </Style>
+        <!-- 选中视觉全部交给 AccountModePill：项模板自绘（纯文本 + 悬停底色），
+             不再依赖主题模板里的 SelectionIndicator（按名字隐藏在不同 class 模板下不可靠）。 -->
+        <Style Selector="ListBox#AccountModeBar > ListBoxItem">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="0,9"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" CornerRadius="10" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+    </UserControl.Styles>
+    <Grid Margin="24" MaxWidth="1280" RowDefinitions="Auto,*,Auto">
+        <Grid.Transitions>
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.3" Easing="CubicEaseOut"/>
+            </Transitions>
+        </Grid.Transitions>
+        <ctrl:CardGridPanel x:Name="HomeCards" Grid.Row="1" Columns="12" Rows="6" ColumnGap="24" RowGap="16">
+            <s:AcrylicBorder x:Name="VersionCard" Classes="surface" Background="{DynamicResource AppSurfaceBrush}"
+                    TintOpacity="{DynamicResource AppAcrylicTintOpacity}"
+                    BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="16" Padding="12"
+                    ctrl:CardGridPanel.CardId="versions" ctrl:CardGridPanel.CardType="versions" ctrl:CardGridPanel.Column="0" ctrl:CardGridPanel.Row="0" ctrl:CardGridPanel.ColumnSpan="8" ctrl:CardGridPanel.RowSpan="6">
+                <s:AcrylicBorder.Transitions>
+                    <Transitions>
+                        <DoubleTransition Property="Opacity" Duration="0:0:0.4" Easing="CubicEaseOut"/>
+                        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.5" Easing="CubicEaseOut"/>
+                    </Transitions>
+                </s:AcrylicBorder.Transitions>
+                <Grid RowDefinitions="Auto,*">
+                    <Grid x:Name="VersionHeader" ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto" Margin="6,4,0,9">
+                        <TextBlock Text="{Binding HomeTitle}" FontSize="15" FontWeight="Medium" VerticalAlignment="Center"/>
+                        <Border Grid.Column="1" Background="#08000000" CornerRadius="5" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding HomeCountText}" FontSize="11" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+                        </Border>
+                        <Button Grid.Column="3" Classes="quiet" Click="CollapseVersions_Click" ToolTip.Tip="收起版本卡片" AutomationProperties.Name="收起版本卡片"><Path Width="12" Height="6" Data="M0,6 L6,0 L12,6" Stroke="{DynamicResource AppSecondaryTextBrush}" StrokeThickness="1.6" StrokeLineCap="Round" Stretch="Uniform"/></Button>
+                        <Button Grid.Column="4" Classes="quiet" Content="布局" FontSize="12" Click="HomeLayout_Click" ToolTip.Tip="编辑主页卡片布局"/>
+                        <Button Grid.Column="5" Classes="quiet" Command="{Binding RefreshCommand}" ToolTip.Tip="刷新版本" AutomationProperties.Name="刷新版本">
+                            <TextBlock Text="&#xE918;" FontFamily="{DynamicResource ScIconFont}" FontSize="14"/>
+                        </Button>
+                    </Grid>
+                    <Grid Grid.Row="1" x:Name="VersionListArea" ClipToBounds="True">
+                        <s:StellariaList x:Name="HomeVersionList" Classes="localVersions" ItemsSource="{Binding HomeVersions}" SelectedItem="{Binding HomeSelection, Mode=TwoWay}"
+                                        ItemFeatherEnter="False" ShowSelectionBar="False" Background="Transparent" BorderThickness="0" Padding="0"
+                                        ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.AllowAutoHide="True"
+                                        AutomationProperties.Name="首页已安装版本" DoubleTapped="Version_DoubleTapped">
+                            <s:StellariaList.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></s:StellariaList.ItemsPanel>
+                            <s:StellariaList.ItemTemplate><DataTemplate><ctrl:LocalVersionRow/></DataTemplate></s:StellariaList.ItemTemplate>
+                        </s:StellariaList>
+                        <!-- 选中条画在列表之上、同属一个 Grid：随列表区域裁剪，跨行滑动由 ListSelectionBar 补间。 -->
+                        <ctrl:ListSelectionBar Target="{Binding #HomeVersionList}" Width="3" Height="32" CornerRadius="2"
+                                               Background="{DynamicResource AppAccentBrush}"/>
+                        <StackPanel IsVisible="{Binding HomeIsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" MaxWidth="320">
+                            <TextBlock Text="&#xEA94;" FontFamily="{DynamicResource ScIconFont}" FontSize="32" HorizontalAlignment="Center" Opacity="0.45"/>
+                            <TextBlock Text="{Binding HomeEmptyTitle}" FontSize="15" HorizontalAlignment="Center"/>
+                            <TextBlock Text="选择游戏目录，或前往下载页安装 Minecraft。" FontSize="12" TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+                            <Button Content="前往下载" Click="Download_Click" HorizontalAlignment="Center"/>
+                        </StackPanel>
+                        <ProgressBar IsVisible="{Binding IsRefreshing}" IsIndeterminate="True" Height="2" VerticalAlignment="Top"/>
+                    </Grid>
+                    <Grid Grid.Row="1" x:Name="CompactVersionArea" IsVisible="False" ColumnDefinitions="*,32">
+                        <ctrl:LocalVersionRow DataContext="{Binding SelectedVersion}" ShowHoverGlow="False"/>
+                        <Button Grid.Column="1" Classes="quiet" Click="CollapseVersions_Click" ToolTip.Tip="展开版本卡片"><Path Width="12" Height="6" Data="M0,6 L6,0 L12,6" Stroke="{DynamicResource AppSecondaryTextBrush}" StrokeThickness="1.6" StrokeLineCap="Round" Stretch="Uniform"/></Button>
+                    </Grid>
+                </Grid>
+            </s:AcrylicBorder>
+            <s:AcrylicBorder Grid.Column="2" x:Name="AccountCard" Classes="surface" Background="{DynamicResource AppSurfaceBrush}"
+                    TintOpacity="{DynamicResource AppAcrylicTintOpacity}"
+                    BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="16" Padding="12"
+                    ctrl:CardGridPanel.CardId="account" ctrl:CardGridPanel.CardType="account" ctrl:CardGridPanel.Column="8" ctrl:CardGridPanel.Row="0" ctrl:CardGridPanel.ColumnSpan="4" ctrl:CardGridPanel.RowSpan="6">
+                <s:AcrylicBorder.Transitions>
+                    <Transitions>
+                        <DoubleTransition Property="Opacity" Duration="0:0:0.4" Easing="CubicEaseOut"/>
+                        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.5" Easing="CubicEaseOut"/>
+                    </Transitions>
+                </s:AcrylicBorder.Transitions>
+                <Grid>
+                    <Grid x:Name="AccountContent" RowDefinitions="Auto,*,Auto" IsVisible="{Binding !IsLaunching}">
+                    <Border x:Name="AccountModeBarHost" Height="52" Background="Transparent"
+                          BorderThickness="0" CornerRadius="16" Padding="8,6">
+                        <Grid>
+                        <!-- 选中滑动块：跟随账户类型切换在三个选项之间平滑滑动（自绘，替代瞬时高亮） -->
+                        <Border x:Name="AccountModePill" Background="{DynamicResource AppAccentBrush}" CornerRadius="7"
+                                HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="False" IsHitTestVisible="False">
+                            <Border.RenderTransform><TranslateTransform/></Border.RenderTransform>
+                        </Border>
+                        <ListBox x:Name="AccountModeBar" Classes="segmented" Background="Transparent" SelectedIndex="{Binding AccountModeIndex, Mode=TwoWay}"
+                                 IsEnabled="{Binding CanEdit}" HorizontalAlignment="Stretch" AutomationProperties.Name="游戏账户类型"
+                                 Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="3"/>
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                            <ListBoxItem Content="正版"/><ListBoxItem Content="外置"/><ListBoxItem Content="离线"/>
+                        </ListBox>
+                        </Grid>
+                    </Border>
+                    <Grid Grid.Row="1" x:Name="AccountArea" RowDefinitions="Auto,*">
+                        <ComboBox ItemsSource="{Binding ModeAccounts}" SelectedItem="{Binding SelectedAccount, Mode=TwoWay}"
+                                  IsVisible="{Binding HasMultipleAccounts}" IsEnabled="{Binding CanEdit}" HorizontalAlignment="Stretch" Margin="0,12,0,0">
+                            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Username}"/></DataTemplate></ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <StackPanel x:Name="AccountBadge" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" Margin="8,0">
+                            <Border Width="72" Height="72" CornerRadius="12" Background="#09000000" ClipToBounds="True" HorizontalAlignment="Center">
+                                <Grid>
+                                    <Image Source="{Binding AccountHead}" Stretch="UniformToFill" IsVisible="{Binding HasAccountHead}"/>
+                                    <TextBlock Text="{Binding AccountInitial}" FontSize="28" FontWeight="Medium" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasAccountHead}"/>
+                                </Grid>
+                            </Border>
+                            <TextBlock Text="{Binding AccountName}" FontSize="17" FontWeight="Medium" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"/>
+                            <TextBlock Text="{Binding AccountHint}" FontSize="12" IsVisible="{Binding !HasAccount}" TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+                            <Button Content="管理账户" Click="Accounts_Click" IsVisible="{Binding !HasAccount}" HorizontalAlignment="Center"/>
+                            <Grid Classes="accountSwitcher" Height="32" Background="Transparent" IsVisible="{Binding HasAccount}">
+                                <Button Classes="switchAccount" Content="切换账号" Height="32" Padding="16,0" HorizontalAlignment="Center" Click="SwitchAccount_Click"/>
+                            </Grid>
+                        </StackPanel>
+                        <!-- 切换账户类型时的旧头像/ID 快照层：按方向羽化退出 -->
+                        <Panel x:Name="AccountBadgeOverlay" Grid.Row="1" IsHitTestVisible="False"/>
+                    </Grid>
+                    <Grid Grid.Row="2" ColumnDefinitions="*,8,32" Height="60" Margin="0,1">
+                        <Button Classes="launch" Command="{Binding LaunchCommand}" HorizontalAlignment="Stretch" Height="60" AutomationProperties.Name="启动游戏">
+                            <Grid RowDefinitions="Auto,Auto">
+                                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                                    <Path Data="M2.6,0.3 L13.65,6.15 L2.6,11.99 Z" Stroke="White" StrokeThickness="2" StrokeJoin="Round" Fill="Transparent" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding LaunchTitle}" FontSize="16" FontWeight="Medium"/>
+                                </StackPanel>
+                                <TextBlock Grid.Row="1" Margin="0,1,0,0" Text="{Binding LaunchVersionText}" FontSize="12" Opacity="0.72" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"/>
+                            </Grid>
+                        </Button>
+                        <Button Grid.Column="2" Padding="0" MinWidth="0" Height="60" Background="{DynamicResource ControlFillColorSecondaryBrush}" BorderBrush="{DynamicResource AppBorderBrush}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" CornerRadius="9" Click="CollapseAccount_Click" ToolTip.Tip="收起或展开账户卡片" AutomationProperties.Name="收起或展开账户卡片"><Path Width="12" Height="6" Data="M0,6 L6,0 L12,6" Stroke="{DynamicResource AppSecondaryTextBrush}" StrokeThickness="1.6" StrokeLineCap="Round" Stretch="Uniform"/></Button>
+                    </Grid>
+                    </Grid>
+                    <!-- 启动中卡片：点击启动后替换正常内容，启动结束（成功/取消/失败）后恢复正常 -->
+                    <Grid x:Name="LaunchingPanel" IsVisible="{Binding IsLaunching}" RowDefinitions="*,Auto,Auto" Margin="4">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
+                            <Viewbox Width="56" Height="56" HorizontalAlignment="Center">
+                                <Canvas Width="24" Height="24">
+                                    <Path Data="M3.6,9.4 C7.2,4.9 14.4,4.2 19.8,7.1" Stroke="{DynamicResource AppAccentBrush}" StrokeThickness="2.2" StrokeLineCap="Round"/>
+                                    <Path Data="M12.2,7 L5.2,20" Stroke="{DynamicResource AppAccentBrush}" StrokeThickness="2.2" StrokeLineCap="Round"/>
+                                </Canvas>
+                            </Viewbox>
+                            <TextBlock Text="正在启动游戏" FontSize="18" FontWeight="Medium" HorizontalAlignment="Center"/>
+                            <TextBlock Text="{Binding LaunchVersionText}" FontSize="12" Foreground="{DynamicResource AppSecondaryTextBrush}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="260"/>
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Spacing="12">
+                            <ProgressBar Minimum="0" Maximum="100" Height="4" Value="{Binding LaunchProgressValue}" IsIndeterminate="{Binding !HasLaunchPercent}"/>
+                            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="4">
+                                <TextBlock Text="当前步骤" FontSize="12" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding StatusText}" FontSize="12" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Grid.Row="1" Text="登录方式" FontSize="12" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+                                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding AccountModeLabel}" FontSize="12" HorizontalAlignment="Right"/>
+                                <TextBlock Grid.Row="2" Text="启动进度" FontSize="12" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+                                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding LaunchProgressText}" FontSize="12" HorizontalAlignment="Right"/>
+                            </Grid>
+                        </StackPanel>
+                        <Button Grid.Row="2" Content="取消" Command="{Binding CancelLaunchCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Height="40" Margin="0,16,0,0"/>
+                    </Grid>
+                </Grid>
+            </s:AcrylicBorder>
+        </ctrl:CardGridPanel>
+        <!-- 插件首页卡片（规范 2.0 §6.2 contributes.homeCards）：插件声明多少渲染多少，位于主卡片下方。 -->
+        <ScrollViewer x:Name="PluginHomeCardsHost" Grid.Row="2" Margin="0,16,0,0" MaxHeight="280"
+                      HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" IsVisible="False">
+            <WrapPanel x:Name="PluginHomeCards" Orientation="Horizontal" ItemSpacing="16" LineSpacing="16"/>
+        </ScrollViewer>
+        <Border Grid.RowSpan="3" Background="#55000000" IsVisible="{Binding HasPendingDeletion}" CornerRadius="16">
+            <Border Classes="surface" Background="{DynamicResource AppSurfaceBrush}" CornerRadius="16" Padding="24" MaxWidth="480" Margin="16" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel Spacing="16">
+                    <TextBlock Text="删除此版本？" FontSize="20" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding DeletionDescription}" TextWrapping="Wrap" FontSize="13"/>
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                        <Button Content="取消" Command="{Binding CancelDeleteCommand}"/>
+                        <Button Content="永久删除" Command="{Binding ConfirmDeleteCommand}" Background="#C42B1C" Foreground="White"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Border>
+    </Grid>
+</UserControl>
+
