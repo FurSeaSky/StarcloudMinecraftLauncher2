@@ -1,0 +1,161 @@
+# Starcloud Minecraft Launcher 2
+
+Starcloud Minecraft Launcher 的新一代重构项目。项目以原 Starcloud Minecraft Launcher 作为**业务母本**，重新设计进程边界、插件管理和前端宿主，目标是构建一个由 Kernel 监督、由 Zygote 管理插件、支持多语言运行时的模块化启动器。
+
+> **项目状态：早期重构 / 架构与基础工程持续建设中。**
+> 当前仓库中的工程和代码是实际实现状态；`docs/项目架构说明.md` 描述的是目标架构，其中标记为 TBD 的部分尚未形成最终决策。请勿将规划中的能力误认为已经实现。
+
+## 项目目标
+
+- 将插件发现、依赖解析、注册、生命周期和跨插件通信集中到 Zygote。
+- 让 Kernel 保持最小化，只负责更新门禁、启动和监督 Zygote、崩溃诊断与恢复。
+- 支持多种插件执行环境：C# 插件运行于 Zygote 进程内；JavaScript 和 Python 各由独立 Runtime 子进程承载。
+- 将 UI 作为由 Zygote 管理的前端插件，实际界面运行在独立 UI Host 进程中。
+- 通过稳定、语言无关的插件契约降低插件之间的耦合。
+- 在保留原启动器成熟业务行为的前提下，逐步迁移业务能力，而不是照搬旧项目的进程和程序集边界。
+
+## 总体架构
+
+```text
+                         Kernel
+                更新检查 / 启动 / 监督 / 恢复
+                           |
+                           | 启动、监控、重启
+                           v
+                         Zygote
+        插件发现 / Manifest 校验 / 依赖解析 / 生命周期
+                统一通信中心 / Runtime 协调
+                  /          |          \
+                 /           |           \
+        C# Plugin Host   JS Runtime   Python Runtime
+        （同进程）        （子进程）     （子进程）
+
+                    Frontend Plugin（UI）
+                           |
+                           | IPC
+                           v
+                         UI Host
+                        （子进程）
+```
+
+### 组件职责
+
+| 组件 | 主要职责 | 明确边界 |
+|---|---|---|
+| Kernel | 更新检查、启动和监督 Zygote、收集崩溃诊断、按策略重启或恢复 | 不扫描插件、不解析依赖、不管理插件生命周期 |
+| Zygote | 插件发现、Manifest 校验、依赖解析、注册、生命周期、通信中心、运行时协调 | 不实现具体 UI，不把脚本加载进自身进程 |
+| C# Plugin Host | 在 Zygote 进程内加载和运行 C# 插件 | C# 插件必须遵循统一插件契约 |
+| JS Runtime | 在独立进程中执行多个 JavaScript 插件 | 由 Zygote 管理，不应因自身崩溃拖垮 Zygote 或 Python Runtime |
+| Python Runtime | 在独立进程中执行多个 Python 插件 | 由 Zygote 管理，不应因自身崩溃拖垮 Zygote 或 JS Runtime |
+| Frontend Plugin | 作为插件启动、监督 UI Host，并转发前端请求与系统事件 | 不把 Avalonia 等 UI 技术引入 Zygote 核心 |
+| UI Host | 承载具体界面和用户交互 | 通过前端 IPC 契约访问系统能力，不直接访问插件内部对象 |
+
+插件之间不直接依赖彼此的实现。跨插件服务调用和事件经由 Zygote 的统一通信中心协调；IPC 是进程间传输机制，不应与上层业务服务契约混为一谈。
+
+### 已确认的关键行为
+
+- C# 插件在 Zygote 进程内运行；JavaScript、Python 各使用独立 Runtime 子进程，每个 Runtime 可承载多个同语言插件。
+- 插件依赖区分 Required 和 Optional，并考虑版本约束、循环检测与拓扑排序。
+- 插件安装、更新、启用、禁用等状态变更采用 **Desired State / Actual State** 模型，在下一次 Zygote 启动时应用；不把热加载作为基础保证。
+- **每次 Kernel 入口函数被调用时，先执行更新检查；检查完成并满足更新策略后，才允许进入 Zygote 启动流程。**
+- Kernel Hotfix 必须在启动 Zygote 之前完成安装；Hotfix 未完成时不得继续启动 Zygote。
+
+### 尚未定案的设计
+
+IPC 传输技术与序列化格式、插件 Manifest 最终 Schema、插件包格式、签名与权限策略、C# 插件隔离策略、UI/CLI 共存规则、运行时重启与恢复细节等仍以架构文档中的 TBD 为准。不要在实现或文档中擅自把候选方案写成最终决定。
+
+## 当前仓库结构
+
+以下是当前解决方案中已经登记的工程，不代表目标架构已经全部实现：
+
+```text
+.
+├── docs/
+│   └── 项目架构说明.md
+├── src/
+│   ├── ServiceZygote/                 # 当前 Zygote 服务工程
+│   ├── Starcloud.Kernel/              # 当前 Kernel 工程
+│   ├── Starcloud.Plugin.Abstractions/ # 插件公共抽象
+│   ├── Starcloud.Frontend.Abstractions/ # 前端公共抽象
+│   ├── Starcloud.Plugin.UI/           # UI 前端插件
+│   └── Starcloud.UI.Host/             # 独立 UI Host
+├── test/
+│   ├── Starcloud.Kernel.Tests/
+│   ├── Starcloud.Zygote.Tests/
+│   ├── Starcloud.Frontend.Tests/
+│   └── Starcloud.UI.Host.Tests/
+├── Starcloud-Minecraft-Launcher.slnx
+└── global.json
+```
+
+目录和工程会随着重构推进而变化。新增工程前先判断它属于监督层、插件管理核心、公共契约、Runtime、前端插件还是 Host，避免仅按技术类型堆叠项目。
+
+## 技术栈
+
+当前工程文件体现的主要技术选择：
+
+- **.NET**：目标框架为 .NET 10（`net10.0`）。
+- **SDK**：由根目录 `global.json` 指定 .NET SDK 10.0.100，并允许向更高主版本滚动（`latestMajor`）。
+- **UI**：Avalonia 12.1.6、FluentAvaloniaUI 3.1.0。
+- **MVVM**：CommunityToolkit.Mvvm 8.4.2。
+- **其他 UI Host 依赖**：Jint、SharpCompress、Vortice 等，具体以 `Starcloud.UI.Host.csproj` 为准。
+
+依赖版本以各工程的项目文件为准；不要仅为追新而无理由升级核心依赖。
+
+## 快速开始
+
+### 环境要求
+
+- 安装 .NET 10 SDK；具体 SDK 选择规则见根目录 `global.json`。
+- 使用支持 .NET 10 的 IDE 或命令行环境。
+- 首次构建需要能够访问配置的 NuGet 包源。
+
+### 构建
+
+在仓库根目录执行：
+
+```bash
+dotnet restore Starcloud-Minecraft-Launcher.slnx
+dotnet build Starcloud-Minecraft-Launcher.slnx -c Debug
+```
+
+### 测试
+
+```bash
+dotnet test Starcloud-Minecraft-Launcher.slnx -c Debug
+```
+
+### 启动 UI Host
+
+```bash
+dotnet run --project src/Starcloud.UI.Host/Starcloud.UI.Host.csproj
+```
+
+以上命令是基于当前解决方案和工程文件给出的入口。随着启动链、进程监督和 Runtime 工程完善，完整启动方式可能调整。若某个平台或命令尚未验证，应明确记录验证环境与结果，不要把“可编译”描述为“已完成跨平台运行验证”。
+
+## 原项目与本仓库的关系
+
+- **本仓库是唯一的主开发目标**：所有新架构设计、代码修改、测试和 Issue 均以本仓库为准。
+- **原仓库是业务母本**：仅在需要理解旧业务行为、旧插件接口、旧数据格式或迁移兼容性时参考。
+- 原仓库的项目边界、类名和职责不能直接视为新架构的设计依据。尤其旧项目的 `Starcloud.Kernel` 曾承担插件内核职责，而新架构中的 Kernel 是监督进程，插件管理职责归 Zygote。
+- 迁移优先保留已经验证的业务行为，再通过适配层迁移接口；不得为了复用旧代码而破坏新架构的进程边界和依赖方向。
+
+业务母本：[xingmiaobjm/Starcloud-Minecraft-Launcher](https://github.com/xingmiaobjm/Starcloud-Minecraft-Launcher)
+
+## 文档
+
+- [项目架构说明](docs/项目架构说明.md)：目标架构、进程边界、组件职责、插件生命周期和 TBD 清单。
+- [AGENTS.md](AGENTS.md)：适用于人类开发者和代码 Agent 的工程约束。
+
+## 开发原则
+
+- 先确认职责和依赖边界，再实现功能。
+- 优先做可验证的最小改动，不夹带无关重构。
+- 不用假数据、空实现或吞异常制造“已完成”的假象。
+- 公共契约变更必须同步考虑兼容性、调用方和测试。
+- 关键行为必须有自动化测试；无法自动化验证的部分要说明人工验证步骤。
+- 发现设计文档与代码不一致时，先确认是实现落后还是设计已变更，再同步更新文档。
+
+## 许可证
+
+本项目采用 [MIT License](LICENSE)。
