@@ -166,7 +166,21 @@ dotnet test Starcloud-Minecraft-Launcher.slnx -c Debug
 - 新决策替代旧 TBD：明确记录决策、理由、影响面，并清除或更新对应 TBD。
 - 不能只改 README 来掩盖架构文档与代码之间的不一致。
 
-## 11. 与用户协作及最终报告
+## 11. Commit 信息规范（MUST）
+
+所有新建提交必须严格采用以下格式：
+
+```text
+[type](change part)-message
+```
+
+- `type` 使用方括号，例如 `[feat]`、`[fix]`、`[docs]`、`[refactor]`、`[test]`、`[build]`、`[ci]`、`[chore]`、`[perf]`、`[WIP]`。
+- `change part` 使用圆括号标识模块或范围；多个范围用逗号分隔，例如 `(Kernel)`、`(Zygote)`、`(Frontend,UI)`、`(Zygote,Kernel,Project)`。
+- 右括号后必须紧接 ASCII 连字符 `-`，然后写明实际变更内容。
+- 禁止使用 Conventional Commits 的 `type(scope): message` 格式，也禁止省略范围或括号。
+- 示例：`[feat](Kernel)-实现入口更新检查`、`[docs](Project)-更新项目架构说明`。
+
+## 12. 与用户协作及最终报告
 
 - 使用中文回复，直接给出结论、改动清单、验证结果和未完成项。
 - 一次只推进一个明确任务；跨模块或有架构影响的工作先说明方案与影响面。
@@ -175,7 +189,7 @@ dotnet test Starcloud-Minecraft-Launcher.slnx -c Debug
 - 最终报告至少说明：改了什么、为什么改、影响哪些工程、执行了哪些验证、哪些内容尚未验证或仍为 TBD。
 - 不得声称已提交、推送、运行或验证，除非对应操作确实成功完成。
 
-## 12. 不从旧仓库照搬的规则
+## 13. 不从旧仓库照搬的规则
 
 以下内容来自原仓库的经验，但不应原样移植到本仓库：
 - 旧桌面宿主的页面目录、MainWindow partial 拆分、PageStage 常驻策略和具体路由表位置。
@@ -187,7 +201,7 @@ dotnet test Starcloud-Minecraft-Launcher.slnx -c Debug
 可继承的是工程原则：真实接线、最小改动、先查调用方、避免上帝类、依赖注入、性能证据、回归测试、如实报告和跨模块改动先确认。
 
 
-## 13. 新架构专项规范（硬约束）
+## 14. 新架构专项规范（硬约束）
 
 本节将多进程、多运行时和插件化架构带来的要求提升为明确规范。若某项设计仍标记为 TBD，本节规定的是必须考虑和验证的质量属性，不代表已选定具体技术方案。
 
@@ -253,7 +267,7 @@ dotnet test Starcloud-Minecraft-Launcher.slnx -c Debug
 - 被替代的 ADR 不删除，应标记 Superseded 并链接替代决策。
 - ADR 模板和目录约定见 `docs/decisions/README.md`。
 
-## 14. 规范级别与例外
+## 15. 规范级别与例外
 
 - 本文件中明确标注为 MUST、硬约束或“不得”的要求属于必须遵守的约束。
 - SHOULD 项目允许在有充分技术理由时偏离，但必须在 PR/变更说明中记录理由、风险和替代措施。

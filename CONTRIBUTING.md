@@ -29,39 +29,35 @@
 
 ## 3. Commit 规范
 
-建议采用 Conventional Commits：
+本仓库提交信息必须严格采用以下格式，不使用 Conventional Commits 的冒号分隔格式：
 
 ```text
-<type>(<scope>): <简短描述>
+[type](change part)-message
 ```
 
-常用 type：
+格式要求：
 
-- `feat`：新增功能。
-- `fix`：修复缺陷。
-- `docs`：文档变更。
-- `refactor`：重构，不改变预期外部行为。
-- `test`：测试新增或调整。
-- `build`：构建系统或依赖配置。
-- `ci`：CI 工作流。
-- `chore`：其他维护工作。
-- `perf`：性能优化。
-
-示例：
+- `type` 必须放在方括号中，例如 `[feat]`、`[fix]`、`[docs]`、`[refactor]`、`[test]`、`[build]`、`[ci]`、`[chore]`、`[perf]`、`[WIP]`。
+- `change part` 必须放在圆括号中，明确标识受影响的模块或范围；可使用一个或多个范围，多个范围以逗号分隔，例如 `(Kernel)`、`(Zygote)`、`(Frontend,UI)`、`(Zygote,Kernel,Project)`。
+- 右括号后必须紧接一个 ASCII 连字符 `-`，不得替换为冒号、空格或其他分隔符。
+- `message` 描述本次提交的实际变化，简洁、明确；中文或英文均可。
+- 完整格式示例：
 
 ```text
-feat(zygote): validate required plugin dependencies
-fix(kernel): block startup when hotfix installation fails
-docs(architecture): clarify runtime process boundaries
-test(ipc): cover protocol version mismatch
+[feat](Kernel)-实现入口更新检查
+[fix](Zygote)-修复插件依赖排序
+[docs](Project)-更新项目架构说明
+[test](Frontend,UI)-补充UI测试
+[WIP](Zygote,Kernel,Project)-保存进度
 ```
 
 要求：
 
-- 使用祈使式或清晰动作描述，避免“update”“修改一下”等模糊信息。
+- 提交标题必须符合格式；不接受 `docs: ...`、`feat: ...`、`[docs]...` 等不完整或其他风格。
+- 使用清晰动作描述，避免“update”“修改一下”等模糊信息。
 - 一个 commit 尽量表达一个完整、可理解的逻辑改动。
 - 不提交构建产物、临时文件、密钥、Token 或本地环境配置。
-- 不通过 amend、force push 或重写共享历史影响他人工作，除非维护者明确同意。
+- 改写已共享历史前必须获得维护者明确授权；本次仓库历史整理已获得明确授权。
 
 ## 4. Pull Request
 
