@@ -1,0 +1,16 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <ProjectReference Include="../depends/Starcloud.Dialog/Starcloud.Dialog.csproj"/>
+    <ProjectReference Include="../depends/Starcloud.Logger/Starcloud.Logger.csproj"/>
+    <ProjectReference Include="../Starcloud.KernelCore/Starcloud.KernelCore.csproj"/>
+  </ItemGroup>
+</Project>
