@@ -145,7 +145,9 @@ dotnet run --project src/Starcloud.UI.Host/Starcloud.UI.Host.csproj
 ## 文档
 
 - [项目架构说明](docs/项目架构说明.md)：目标架构、进程边界、组件职责、插件生命周期和 TBD 清单。
-- [AGENTS.md](AGENTS.md)：适用于人类开发者和代码 Agent 的工程约束。
+- [AGENTS.md](AGENTS.md)：适用于人类开发者和代码 Agent 的硬性工程约束与架构规范。
+- [CONTRIBUTING.md](CONTRIBUTING.md)：分支、Commit、Pull Request 与合并流程。
+- [架构决策记录（ADR）](docs/decisions/README.md)：重要架构决策的记录方式与模板。
 
 ## 开发原则
 
