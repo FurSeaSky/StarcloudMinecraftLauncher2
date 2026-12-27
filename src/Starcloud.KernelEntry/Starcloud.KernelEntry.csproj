@@ -6,11 +6,34 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
-    <ProjectReference Include="../depends/Starcloud.Dialog/Starcloud.Dialog.csproj"/>
-    <ProjectReference Include="../depends/Starcloud.Logger/Starcloud.Logger.csproj"/>
-    <ProjectReference Include="../Starcloud.KernelCore/Starcloud.KernelCore.csproj"/>
+    <ProjectReference Include="../depends/Starcloud.Dialog/Starcloud.Dialog.csproj" />
+    <ProjectReference Include="../depends/Starcloud.Logger/Starcloud.Logger.csproj" />
+    <ProjectReference Include="../Starcloud.KernelCore/Starcloud.KernelCore.csproj" />
+    <ProjectReference Include="../Starcloud.Zygote/Starcloud.Zygote.csproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
   </ItemGroup>
+
+  <Target Name="CopyZygoteOutput" AfterTargets="Build">
+    <ItemGroup>
+      <ZygoteOutputFiles Include="$(MSBuildThisFileDirectory)../Starcloud.Zygote/bin/$(Configuration)/$(TargetFramework)/**/*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ZygoteOutputFiles)"
+          DestinationFiles="@(ZygoteOutputFiles->'$(OutputPath)%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="CopyZygoteOutputOnPublish" AfterTargets="Publish">
+    <ItemGroup>
+      <ZygotePublishFiles Include="$(MSBuildThisFileDirectory)../Starcloud.Zygote/bin/$(Configuration)/$(TargetFramework)/**/*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ZygotePublishFiles)"
+          DestinationFiles="@(ZygotePublishFiles->'$(PublishDir)%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+
 </Project>

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RollForward>LatestMajor</RollForward>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Starcloud.KernelCore/Starcloud.KernelCore.csproj" />
+    <ProjectReference Include="../../src/Starcloud.Zygote.Contracts/Starcloud.Zygote.Contracts.csproj" />
+    <ProjectReference Include="../../src/Starcloud.Updater/Starcloud.Updater.csproj" />
+    <ProjectReference Include="../Starcloud.KernelCore.Tests.Helper/Starcloud.KernelCore.Tests.Helper.csproj" />
+  </ItemGroup>
+
+</Project>
