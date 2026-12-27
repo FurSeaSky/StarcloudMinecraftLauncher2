@@ -66,27 +66,41 @@ IPC 传输技术与序列化格式、插件 Manifest 最终 Schema、插件包�
 
 ## 当前仓库结构
 
-以下是当前解决方案中已经登记的工程，不代表目标架构已经全部实现：
+以下是当前解决方案（`Starcloud-Minecraft-Launcher.slnx`）中已经登记的工程与实际目录结构。仓库仍处于早期重构阶段，多数工程只是骨架或占位，不代表目标架构已经全部实现：
 
 ```text
 .
 ├── docs/
-│   └── 项目架构说明.md
+│   ├── 项目架构说明.md
+│   └── decisions/
+│       ├── README.md
+│       ├── 0001-process-boundaries.md
+│       └── 0002-kernel-update-gate.md
 ├── src/
-│   ├── ServiceZygote/                 # 当前 Zygote 服务工程
-│   ├── Starcloud.Kernel/              # 当前 Kernel 工程
-│   ├── Starcloud.Plugin.Abstractions/ # 插件公共抽象
-│   ├── Starcloud.Frontend.Abstractions/ # 前端公共抽象
-│   ├── Starcloud.Plugin.UI/           # UI 前端插件
-│   └── Starcloud.UI.Host/             # 独立 UI Host
+│   ├── Starcloud.KernelCore/          # 逻辑 Kernel：更新检查门禁、Zygote 进程启动监督、恢复
+│   ├── Starcloud.KernelEntry/         # Kernel 可执行入口（当前启动入口）
+│   ├── Starcloud.Zygote/              # Zygote 可执行程序（当前仅实现进程就绪握手，插件系统未实现）
+│   ├── Starcloud.Zygote.Contracts/    # Kernel↔Zygote 版本化进程协议
+│   ├── Starcloud.Updater/             # 独立更新器（等待 Kernel 退出后替换文件、失败回滚、重启）
+│   ├── Starcloud.Updater.Contracts/   # 独立更新器进程参数、结果与协议
+│   ├── Starcloud.Plugin.BasePlugin/   # 占位工程，插件基础契约未实现
+│   ├── Starcloud.Plugin.UI.Front/     # 前端 UI 插件骨架（Avalonia 入口，未接入 Zygote）
+│   └── depends/
+│       ├── Starcloud.Dialog/          # Avalonia 对话框工具
+│       └── Starcloud.Logger/          # 控制台/文件日志
 ├── test/
-│   ├── Starcloud.Kernel.Tests/
-│   ├── Starcloud.Zygote.Tests/
-│   ├── Starcloud.Frontend.Tests/
-│   └── Starcloud.UI.Host.Tests/
+│   ├── Starcloud.KernelCore.Tests/    # Kernel 更新门禁、进程监督、更新器与架构边界测试
+│   └── Starcloud.KernelCore.Tests.Helper/ # 测试用模拟 Zygote 进程
 ├── Starcloud-Minecraft-Launcher.slnx
+├── Directory.Packages.props
 └── global.json
 ```
+
+说明：
+
+- 解决方案当前只登记上述工程。仓库中仍残留若干未登记、未参与构建的历史目录（例如 `src/Starcloud.Kernel/` 与部分旧 `test/` 目录），它们不是当前解决方案的一部分，也不应作为实现依据。
+- `Starcloud.KernelCore` 不直接引用 `Starcloud.Zygote` 实现工程，跨进程契约通过 `Starcloud.Zygote.Contracts` / `Starcloud.Updater.Contracts` 传递；详见 ADR-0001。
+- Kernel 更新检查、强制门禁与独立更新器事务的当前实现边界见 ADR-0002；尚未实现的 TBD 内容（离线缓存策略、完整监督重启、插件系统等）不在本文档中描述为已完成。
 
 目录和工程会随着重构推进而变化。新增工程前先判断它属于监督层、插件管理核心、公共契约、Runtime、前端插件还是 Host，避免仅按技术类型堆叠项目。
 
@@ -96,11 +110,11 @@ IPC 传输技术与序列化格式、插件 Manifest 最终 Schema、插件包�
 
 - **.NET**：目标框架为 .NET 10（`net10.0`）。
 - **SDK**：由根目录 `global.json` 指定 .NET SDK 10.0.100，并允许向更高主版本滚动（`latestMajor`）。
-- **UI**：Avalonia 12.1.6、FluentAvaloniaUI 3.1.0。
-- **MVVM**：CommunityToolkit.Mvvm 8.4.2。
-- **其他 UI Host 依赖**：Jint、SharpCompress、Vortice 等，具体以 `Starcloud.UI.Host.csproj` 为准。
+- **依赖版本管理**：根目录 `Directory.Packages.props` 集中管理包版本（Central Package Management）。
+- **UI 相关**：`Starcloud.KernelEntry`、`Starcloud.Plugin.UI.Front`、`depends/Starcloud.Dialog` 当前引用 Avalonia 12.1.6。
+- **测试**：`test/Starcloud.KernelCore.Tests` 使用 xunit 2.9.2 与 Microsoft.NET.Test.Sdk 17.11.1。
 
-依赖版本以各工程的项目文件为准；不要仅为追新而无理由升级核心依赖。
+`Directory.Packages.props` 中仍保留部分尚未接入当前工程的包版本声明，实际使用情况以各 `.csproj` 为准。依赖版本以项目文件为准；不要仅为追新而无理由升级核心依赖。
 
 ## 快速开始
 
@@ -125,10 +139,28 @@ dotnet build Starcloud-Minecraft-Launcher.slnx -c Debug
 dotnet test Starcloud-Minecraft-Launcher.slnx -c Debug
 ```
 
-### 启动 UI Host
+### 一键验证（构建 + 测试 + 真实进程门禁）
 
 ```bash
-dotnet run --project src/Starcloud.UI.Host/Starcloud.UI.Host.csproj
+bash scripts/verify.sh
+```
+
+脚本在 Linux 上依次执行：构建、单元测试、Issue #11 的跟踪文件/忽略规则检查、Issue #13 的 KernelCore 依赖检查、Issue #12 的 README 旧工程检查，以及真实 `Starcloud.KernelEntry` 进程的四条端到端路径（正常放行退出码 0、Zygote 意外退出 32、Zygote 启动失败 30、已确认强制更新未安装时阻断 20 并保留门禁文件）。
+
+### 启动 Kernel（当前入口）
+
+```bash
+dotnet build Starcloud-Minecraft-Launcher.slnx -c Debug
+dotnet src/Starcloud.KernelEntry/bin/Debug/net10.0/Starcloud.KernelEntry.dll \
+  --zygote src/Starcloud.Zygote/bin/Debug/net10.0/Starcloud.Zygote
+```
+
+当前 Kernel 会先执行更新检查与门禁判断，满足条件后启动 `--zygote` 指定的 `Starcloud.Zygote` 可执行程序并等待其就绪握手；Zygote 当前仅实现握手，插件系统尚未实现。启动参数与环境变量（`--data-root`、`--channel`、`--zygote`、`--updater`、`STARCLOUD_DATA_ROOT`、`STARCLOUD_ZYGOTE_PATH`、`STARCLOUD_UPDATER_PATH`）见 `Starcloud.KernelCore/Update/KernelStartupOptions.cs`。
+
+前端插件骨架可通过以下工程单独构建/查看（尚未接入 Zygote）：
+
+```bash
+dotnet build src/Starcloud.Plugin.UI.Front/Starcloud.Plugin.UI.Front.csproj
 ```
 
 以上命令是基于当前解决方案和工程文件给出的入口。随着启动链、进程监督和 Runtime 工程完善，完整启动方式可能调整。若某个平台或命令尚未验证，应明确记录验证环境与结果，不要把“可编译”描述为“已完成跨平台运行验证”。
@@ -148,6 +180,8 @@ dotnet run --project src/Starcloud.UI.Host/Starcloud.UI.Host.csproj
 - [AGENTS.md](AGENTS.md)：适用于人类开发者和代码 Agent 的硬性工程约束与架构规范。
 - [CONTRIBUTING.md](CONTRIBUTING.md)：分支、Commit、Pull Request 与合并流程。
 - [架构决策记录（ADR）](docs/decisions/README.md)：重要架构决策的记录方式与模板。
+  - [ADR-0001: Kernel 与 Zygote 的进程边界与启动契约](docs/decisions/0001-process-boundaries.md)
+  - [ADR-0002: Kernel 更新检查门禁与独立更新器事务](docs/decisions/0002-kernel-update-gate.md)
 
 ## 开发原则
 
