@@ -1,12 +1,14 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <Version>0.1.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../depends/Starcloud.Logger/Starcloud.Logger.csproj"/>
-    <ProjectReference Include="../Starcloud.Zygote/Starcloud.Zygote.csproj"/>
+    <ProjectReference Include="../Starcloud.Zygote.Contracts/Starcloud.Zygote.Contracts.csproj"/>
+    <ProjectReference Include="../Starcloud.Updater.Contracts/Starcloud.Updater.Contracts.csproj"/>
   </ItemGroup>
 </Project>

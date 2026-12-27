@@ -1,5 +1,7 @@
 ﻿using System.Text;
 using System.Threading.Channels;
+using Starcloud.Logger.dto;
+using Starcloud.Logger.@enum;
 
 namespace Starcloud.Logger;
 
