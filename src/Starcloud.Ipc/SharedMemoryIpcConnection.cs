@@ -81,13 +81,32 @@ public sealed class SharedMemoryIpcConnection : IIpcConnection
         var directory = Path.GetDirectoryName(fullPath);
         if (!string.IsNullOrWhiteSpace(directory))
         {
+            var directoryExisted = Directory.Exists(directory);
             Directory.CreateDirectory(directory);
+            if (!directoryExisted && !OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(
+                    directory,
+                    UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            }
         }
 
         TryDeleteFile(fullPath);
 
         var fileSize = HeaderSize + 2L * resolvedCapacity;
-        var stream = new FileStream(fullPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.ReadWrite);
+        var streamOptions = new FileStreamOptions
+        {
+            Mode = FileMode.CreateNew,
+            Access = FileAccess.ReadWrite,
+            Share = FileShare.ReadWrite,
+        };
+        if (!OperatingSystem.IsWindows())
+        {
+            // 共享内存文件与 socket 端点一样只允许当前用户访问，不依赖目录权限。
+            streamOptions.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
+        var stream = new FileStream(fullPath, streamOptions);
         MemoryMappedFile? map = null;
         MemoryMappedViewAccessor? view = null;
         try
@@ -134,90 +153,63 @@ public sealed class SharedMemoryIpcConnection : IIpcConnection
             cancellationToken.ThrowIfCancellationRequested();
             if (File.Exists(fullPath))
             {
+                FileStream? stream = null;
+                MemoryMappedFile? map = null;
                 try
                 {
-                    var stream = new FileStream(fullPath, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
-                    try
+                    stream = new FileStream(fullPath, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
+                    var fileSize = stream.Length;
+                    if (fileSize < HeaderSize + 2L * MinCapacity)
                     {
-                        var fileSize = stream.Length;
-                        if (fileSize < HeaderSize + 2L * MinCapacity)
+                        lastError = "共享内存通道文件长度无效。";
+                    }
+                    else
+                    {
+                        map = MemoryMappedFile.CreateFromFile(
+                            stream,
+                            null,
+                            fileSize,
+                            MemoryMappedFileAccess.ReadWrite,
+                            HandleInheritability.None,
+                            leaveOpen: true);
+                        int magic;
+                        int version;
+                        int capacity;
+                        using (var headerView = map.CreateViewAccessor(0, HeaderSize, MemoryMappedFileAccess.Read))
                         {
-                            lastError = "共享内存通道文件长度无效。";
-                            stream.Dispose();
+                            magic = headerView.ReadInt32(0);
+                            version = headerView.ReadInt32(4);
+                            capacity = headerView.ReadInt32(8);
+                        }
+
+                        if (magic != Magic || version != LayoutVersion)
+                        {
+                            lastError = "共享内存通道头尚未初始化。";
+                        }
+                        else if (expectedCapacity is not null && expectedCapacity.Value != capacity)
+                        {
+                            throw new IpcProtocolException(
+                                IpcErrorCode.InvalidMessage,
+                                $"共享内存通道容量不匹配：期望 {expectedCapacity.Value}，实际 {capacity}。");
+                        }
+                        else if (capacity < MinCapacity || capacity > MaxCapacity)
+                        {
+                            throw new IpcProtocolException(
+                                IpcErrorCode.InvalidMessage,
+                                $"共享内存通道容量非法：{capacity}。");
+                        }
+                        else if (fileSize < HeaderSize + 2L * capacity)
+                        {
+                            lastError = "共享内存通道文件长度与头声明不一致。";
                         }
                         else
                         {
-                            var map = MemoryMappedFile.CreateFromFile(
-                                stream,
-                                null,
-                                fileSize,
-                                MemoryMappedFileAccess.ReadWrite,
-                                HandleInheritability.None,
-                                leaveOpen: true);
-                            try
-                            {
-                                using var headerView = map.CreateViewAccessor(0, HeaderSize, MemoryMappedFileAccess.Read);
-                                var magic = headerView.ReadInt32(0);
-                                var version = headerView.ReadInt32(4);
-                                var capacity = headerView.ReadInt32(8);
-                                if (magic != Magic || version != LayoutVersion)
-                                {
-                                    lastError = "共享内存通道头尚未初始化。";
-                                    map.Dispose();
-                                    stream.Dispose();
-                                }
-                                else if (expectedCapacity is not null && expectedCapacity.Value != capacity)
-                                {
-                                    map.Dispose();
-                                    stream.Dispose();
-                                    throw new IpcProtocolException(
-                                        IpcErrorCode.InvalidMessage,
-                                        $"共享内存通道容量不匹配：期望 {expectedCapacity.Value}，实际 {capacity}。");
-                                }
-                                else if (capacity < MinCapacity || capacity > MaxCapacity)
-                                {
-                                    map.Dispose();
-                                    stream.Dispose();
-                                    throw new IpcProtocolException(
-                                        IpcErrorCode.InvalidMessage,
-                                        $"共享内存通道容量非法：{capacity}。");
-                                }
-                                else
-                                {
-                                    var view = map.CreateViewAccessor(0, fileSize, MemoryMappedFileAccess.ReadWrite);
-                                    try
-                                    {
-                                        return new SharedMemoryIpcConnection(fullPath, false, capacity, map, view, stream);
-                                    }
-                                    catch
-                                    {
-                                        view.Dispose();
-                                        map.Dispose();
-                                        stream.Dispose();
-                                        throw;
-                                    }
-                                }
-                            }
-                            catch (IpcProtocolException)
-                            {
-                                throw;
-                            }
-                            catch (Exception ex)
-                            {
-                                map.Dispose();
-                                stream.Dispose();
-                                lastError = $"打开共享内存通道失败：{ex.Message}";
-                            }
+                            var view = map.CreateViewAccessor(0, fileSize, MemoryMappedFileAccess.ReadWrite);
+                            var connection = new SharedMemoryIpcConnection(fullPath, false, capacity, map, view, stream);
+                            map = null;
+                            stream = null;
+                            return connection;
                         }
-                    }
-                    catch (IpcProtocolException)
-                    {
-                        throw;
-                    }
-                    catch (Exception ex)
-                    {
-                        stream.Dispose();
-                        lastError = $"打开共享内存通道失败：{ex.Message}";
                     }
                 }
                 catch (IpcProtocolException)
@@ -227,6 +219,11 @@ public sealed class SharedMemoryIpcConnection : IIpcConnection
                 catch (Exception ex)
                 {
                     lastError = $"打开共享内存通道失败：{ex.Message}";
+                }
+                finally
+                {
+                    map?.Dispose();
+                    stream?.Dispose();
                 }
             }
 
@@ -290,6 +287,7 @@ public sealed class SharedMemoryIpcConnection : IIpcConnection
             Thread.MemoryBarrier();
             var writeSequence = _view.ReadInt64(_outWriteOffset);
             var readSequence = _view.ReadInt64(_outPeerReadOffset);
+            ThrowIfSequencesCorrupted(writeSequence, readSequence);
             var available = _capacity - (writeSequence - readSequence);
             if (available >= frameLength)
             {
@@ -322,6 +320,7 @@ public sealed class SharedMemoryIpcConnection : IIpcConnection
             Thread.MemoryBarrier();
             var writeSequence = _view.ReadInt64(_inWriteOffset);
             var readSequence = _view.ReadInt64(_inReadOffset);
+            ThrowIfSequencesCorrupted(writeSequence, readSequence);
             var available = writeSequence - readSequence;
             if (available >= 4)
             {
@@ -400,6 +399,17 @@ public sealed class SharedMemoryIpcConnection : IIpcConnection
         var buffer = new byte[destination.Length];
         _view.ReadArray(offset, buffer, 0, buffer.Length);
         buffer.CopyTo(destination);
+    }
+
+    private void ThrowIfSequencesCorrupted(long writeSequence, long readSequence)
+    {
+        if (writeSequence < 0 ||
+            readSequence < 0 ||
+            writeSequence < readSequence ||
+            writeSequence - readSequence > _capacity)
+        {
+            throw new IpcProtocolException(IpcErrorCode.InvalidMessage, "共享内存通道读写序号状态损坏。");
+        }
     }
 
     private void ThrowIfDisposed()

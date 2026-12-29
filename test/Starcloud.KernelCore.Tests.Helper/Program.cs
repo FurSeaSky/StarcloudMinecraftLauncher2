@@ -20,6 +20,8 @@ internal static class Program
             case "never-ready":
                 await Task.Delay(Timeout.Infinite);
                 return 0;
+            case "smem-echo":
+                return await RunSharedMemoryEchoAsync(args);
             case "ready":
             case "exits-after-ready":
             case "crash-after-ready":
@@ -68,6 +70,40 @@ internal static class Program
             "ready" => await WaitForShutdownAsync(connection),
             _ => 0,
         };
+    }
+
+    private static async Task<int> RunSharedMemoryEchoAsync(string[] args)
+    {
+        var path = ReadOption(args, "--smem-path");
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            Console.Error.WriteLine("missing --smem-path");
+            return 2;
+        }
+
+        await using var connection = await SharedMemoryIpcConnection.ConnectAsync(path, cancellationToken: CancellationToken.None);
+        while (true)
+        {
+            var envelope = await connection.ReceiveAsync(CancellationToken.None);
+            if (envelope is null)
+            {
+                return 0;
+            }
+
+            await connection.SendAsync(
+                new IpcEnvelope(
+                    envelope.ProtocolVersion,
+                    envelope.Type,
+                    envelope.CorrelationId,
+                    "helper",
+                    envelope.Source,
+                    envelope.Payload),
+                CancellationToken.None);
+            if (string.Equals(envelope.Type, "stop", StringComparison.Ordinal))
+            {
+                return 0;
+            }
+        }
     }
 
     private static async Task<int> ExitAfterDelayAsync(int exitCode)

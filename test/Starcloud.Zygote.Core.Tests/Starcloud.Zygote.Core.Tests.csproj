@@ -20,5 +20,6 @@
     <ProjectReference Include="../../src/Starcloud.Zygote/Starcloud.Zygote.csproj" />
     <ProjectReference Include="../../src/Starcloud.Zygote.Contracts/Starcloud.Zygote.Contracts.csproj" />
     <ProjectReference Include="../Starcloud.Zygote.Core.Tests.HelperPlugin/Starcloud.Zygote.Core.Tests.HelperPlugin.csproj" ReferenceOutputAssembly="true" />
+    <ProjectReference Include="../Starcloud.KernelCore.Tests.Helper/Starcloud.KernelCore.Tests.Helper.csproj" />
   </ItemGroup>
 </Project>

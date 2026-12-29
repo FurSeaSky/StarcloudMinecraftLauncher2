@@ -61,12 +61,14 @@ public sealed class ZygoteHost : IAsyncDisposable
         var descriptors = new List<PluginDescriptor>();
         foreach (var item in discovered)
         {
-            if (item.Manifest is null)
+            if (item.Manifest is null || item.Error is not null)
             {
-                var id = Path.GetFileName(item.Directory);
+                var id = string.IsNullOrWhiteSpace(item.Manifest?.Id)
+                    ? Path.GetFileName(item.Directory)
+                    : item.Manifest!.Id;
                 var error = item.Error ?? "插件清单无效。";
                 _logger.Warn($"插件清单无效：{item.ManifestPath}：{error}");
-                _invalidPlugins.Add(new PluginStatus(id, null, PluginState.ManifestInvalid, error));
+                _invalidPlugins.Add(new PluginStatus(id, item.Manifest?.Version, PluginState.ManifestInvalid, error));
                 continue;
             }
 
@@ -155,15 +157,125 @@ public sealed class ZygoteHost : IAsyncDisposable
             ? manifest.RuntimeEntry
             : Path.Combine(pluginRoot, manifest.RuntimeEntry);
         var fullPath = Path.GetFullPath(candidate);
-        var relative = Path.GetRelativePath(pluginRoot, fullPath);
-        if (relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative))
+        if (!IsWithinRoot(pluginRoot, fullPath))
         {
             error = $"插件入口路径逃逸插件目录：{manifest.RuntimeEntry}";
             return false;
         }
 
-        entryPath = fullPath;
+        if (!TryReadLinkTarget(pluginRoot, out var rootLinkTarget))
+        {
+            error = $"插件入口路径无法解析：{manifest.RuntimeEntry}";
+            return false;
+        }
+
+        if (rootLinkTarget is not null)
+        {
+            error = $"插件目录不能是符号链接：{item.Directory}";
+            return false;
+        }
+
+        if (!TryResolveRealPath(pluginRoot, out var realRoot) || !TryResolveRealPath(fullPath, out var realEntry))
+        {
+            error = $"插件入口路径无法解析：{manifest.RuntimeEntry}";
+            return false;
+        }
+
+        if (!IsWithinRoot(realRoot, realEntry))
+        {
+            error = $"插件入口路径通过符号链接逃逸插件目录：{manifest.RuntimeEntry}";
+            return false;
+        }
+
+        // 解析后返回真实路径；Initialize 到 StartAsync 之间仍存在 TOCTOU 窗口（见 ADR-0004）。
+        entryPath = realEntry;
         return true;
+    }
+
+    private static bool IsWithinRoot(string root, string path)
+    {
+        var relative = Path.GetRelativePath(root, path);
+        if (relative == ".")
+        {
+            return true;
+        }
+
+        return !Path.IsPathRooted(relative) &&
+            relative != ".." &&
+            !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) &&
+            !relative.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal);
+    }
+
+    private static bool TryResolveRealPath(string path, out string resolved)
+    {
+        resolved = Path.GetFullPath(path);
+        var root = Path.GetPathRoot(resolved);
+        if (string.IsNullOrEmpty(root))
+        {
+            return false;
+        }
+
+        var remaining = SplitSegments(resolved[root.Length..]);
+        var current = root;
+        var hops = 0;
+        while (remaining.Count > 0)
+        {
+            var segment = remaining[0];
+            remaining.RemoveAt(0);
+            var next = Path.Combine(current, segment);
+            if (!TryReadLinkTarget(next, out var linkTarget))
+            {
+                return false;
+            }
+
+            if (linkTarget is null)
+            {
+                current = next;
+                continue;
+            }
+
+            if (++hops > 40)
+            {
+                return false;
+            }
+
+            var targetPath = Path.IsPathRooted(linkTarget)
+                ? Path.GetFullPath(linkTarget)
+                : Path.GetFullPath(Path.Combine(current, linkTarget));
+            var targetRoot = Path.GetPathRoot(targetPath);
+            if (string.IsNullOrEmpty(targetRoot))
+            {
+                return false;
+            }
+
+            var targetSegments = SplitSegments(targetPath[targetRoot.Length..]);
+            targetSegments.AddRange(remaining);
+            current = targetRoot;
+            remaining = targetSegments;
+        }
+
+        resolved = current;
+        return true;
+    }
+
+    private static List<string> SplitSegments(string path) =>
+        path.Split(new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar }, StringSplitOptions.RemoveEmptyEntries)
+            .ToList();
+
+    private static bool TryReadLinkTarget(string path, out string? linkTarget)
+    {
+        try
+        {
+            linkTarget = Directory.Exists(path)
+                ? new DirectoryInfo(path).LinkTarget
+                : new FileInfo(path).LinkTarget;
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            linkTarget = null;
+            return false;
+        }
     }
 
     public async ValueTask DisposeAsync()

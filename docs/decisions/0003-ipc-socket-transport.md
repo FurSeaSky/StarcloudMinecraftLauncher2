@@ -34,7 +34,7 @@ ADR-0001 的握手通过 Zygote 标准输出上的 `STARCLOUD_ZYGOTE_READY 1` �
 
 新增 `Starcloud.Ipc` 工程实现传输层，Zygote 与插件/外部 Runtime 均通过它通信：
 
-- `IpcSocketServer` 监听 Unix Domain Socket（非 Windows 上设置 `UserRead|UserWrite` 权限），`IpcSocketClient` 连接；端点路径位于临时目录或数据目录，进程退出时清理。
+- `IpcSocketServer` 监听 Unix Domain Socket（非 Windows 上设置 `UserRead|UserWrite` 权限，新建端点所在目录设为 `UserRead|UserWrite|UserExecute`），`IpcSocketClient` 连接；端点路径位于临时目录或数据目录，进程退出时清理。
 - `IpcSocketConnection` 使用 4 字节大端长度 + UTF-8 JSON 的帧格式，单条消息上限 `MaxMessageBytes = 1 MiB`；发送串行化，接收对空帧、超长帧、非法 JSON 抛出 `IpcProtocolException`，对端中途关闭抛出 `IpcConnectionClosedException`，传输错误映射为 `IpcTransportException`。
 - `IpcEnvelope(ProtocolVersion, Type, CorrelationId, Source, Target, Payload)` 为统一消息信封；`IpcMessageCodec` 校验协议版本、类型和大小；`IpcPayloadSerializer` 负责 JSON 负载序列化。
 - 控制协议（`Starcloud.Zygote.Contracts`）升级为 `ZygoteProcessProtocol.Version = 2`：Kernel 创建临时 Unix socket 并通过 `--ipc-endpoint` 传给 Zygote；Zygote 作为客户端连接后完成 `kernel.hello` ↔ `zygote.ready` 握手（携带 PID、数据目录和握手协议版本，校验关联 ID），关闭时通过 `kernel.shutdown` ↔ `zygote.shutdown` 优雅停止。握手超时、启动前退出、握手失败、意外退出分别映射到不同启动状态与退出码。
@@ -54,10 +54,11 @@ ADR-0001 的握手通过 Zygote 标准输出上的 `STARCLOUD_ZYGOTE_READY 1` �
   - 未完成请求恢复：调用方可通过 `IPluginCommunication.CallAsync(..., retryOnReconnect: true)`（或 `CommunicationHub.CallAsync` 重载）标记允许重连后重试，但只对声明为幂等的远程操作（`PluginOperationDescriptor.Idempotent=true`）生效；连接断开/重连时未完成调用以 `RemoteCallInterruptedException` 唤醒并重新发送，最多受调用方超时约束。非幂等操作不自动重放，返回 `ErrorCode="transport"` 和“请求结果未知”错误；等待重连期间超时返回 `timeout`。
   - 重连等待与调用总超时统一受 `CommunicationHub.DefaultCallTimeout`（30 秒）限制。
 - Windows 下 AF_UNIX 多平台兼容性与端点权限策略尚未在真实 Windows 环境验证，列为后续工作；端点文件权限在 Linux 上为仅当前用户读写。
-- 共享内存文件权限在 Linux 上依赖目录权限（`<data-root>/ipc`），尚未做跨用户隔离验证。
+- 共享内存文件的权限在非 Windows 上由 `SharedMemoryIpcConnection.CreateServer` 显式设置为 `UserRead|UserWrite`（新建目录为 `UserRead|UserWrite|UserExecute`），不再依赖 umask 或目录权限；跨用户隔离仍只通过文件/目录 mode 位验证，未在真实多用户环境做访问拒绝测试。
+- 共享内存通道在接收/发送时校验读写序号（不允许为负、读序号大于写序号、差值超过容量）与头部声明容量对应的文件长度，异常帧长度（`<=0`、超过 `MaxMessageBytes`、数据不完整）显式抛出 `IpcProtocolException`，不会越界读写；共享内存连接本身不检测 peer 存活，仍由保留的 socket 控制连接负责断开检测。
 
 ## 验证与后续工作
 
-- 已实现测试：`test/Starcloud.KernelCore.Tests` 通过辅助进程覆盖 socket 握手、启动前退出、超时、握手失败、意外退出和更新门禁路径；`test/Starcloud.Zygote.Core.Tests` 覆盖 socket 收发与干净关闭、非法帧、协议版本不匹配、断连错误、握手/关闭协议、插件清单校验、依赖解析、C# 插件加载生命周期与通信中心。
+- 已实现测试：`test/Starcloud.KernelCore.Tests` 通过辅助进程覆盖 socket 握手、启动前退出、超时、握手失败、意外退出和更新门禁路径；`test/Starcloud.Zygote.Core.Tests` 覆盖 socket 收发与干净关闭、非法帧、协议版本不匹配、断连错误、握手/关闭协议、插件清单校验（含校验失败门禁与合法/非法共存隔离）、插件入口路径与符号链接安全（见 [ADR-0004](0004-plugin-entry-symlink-policy.md)）、依赖解析、C# 插件加载生命周期与通信中心；`SharedMemoryIpcReliabilityTests` 覆盖共享内存目录/文件权限位、非法头部与长度/容量不匹配、损坏序号与损坏帧、超容量发送、接近满载阻塞、写入/接收取消、环形回绕、server 释放清理、socket 控制连接断开后会话资源释放，以及通过 `Starcloud.KernelCore.Tests.Helper` 的 `smem-echo` 模式进行跨进程收发、并发发送与 peer 被杀后释放。
 - 构建与测试：`dotnet build Starcloud-Minecraft-Launcher.slnx -c Debug`、`dotnet test Starcloud-Minecraft-Launcher.slnx -c Debug`、`bash scripts/verify.sh`。
-- 后续：JS/Python Runtime 宿主接入该 IPC；插件连接认证与重连/恢复策略；Windows 平台验证与端点权限策略。
+- 后续：JS/Python Runtime 宿主接入该 IPC；Windows 平台验证与端点权限策略；跨用户权限隔离的真实多用户环境验证。
