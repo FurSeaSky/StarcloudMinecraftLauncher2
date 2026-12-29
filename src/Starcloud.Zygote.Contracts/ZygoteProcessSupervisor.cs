@@ -1,5 +1,9 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Text;
+using Starcloud.Ipc;
+using Starcloud.Ipc.exception;
+using Starcloud.Zygote.Contracts.consts;
 using Starcloud.Zygote.Contracts.dto;
 using Starcloud.Zygote.Contracts.enums;
 
@@ -7,6 +11,7 @@ namespace Starcloud.Zygote.Contracts;
 
 public sealed class ZygoteProcessSupervisor
 {
+    private const int MaxDiagnosticChars = 4096;
     private static readonly TimeSpan BestEffortTimeout = TimeSpan.FromSeconds(5);
 
     public async Task<ZygoteLaunchResult> StartAsync(
@@ -19,6 +24,21 @@ public sealed class ZygoteProcessSupervisor
                 ZygoteLaunchStatus.LaunchFailed,
                 null,
                 "Zygote executable path is empty.",
+                null);
+        }
+
+        var endpointPath = IpcSocketPath.CreateTemporary("starcloud-zygote");
+        IpcSocketServer server;
+        try
+        {
+            server = new IpcSocketServer(endpointPath);
+        }
+        catch (IpcException ex)
+        {
+            return new ZygoteLaunchResult(
+                ZygoteLaunchStatus.LaunchFailed,
+                null,
+                ex.Message,
                 null);
         }
 
@@ -41,15 +61,15 @@ public sealed class ZygoteProcessSupervisor
             {
                 startInfo.ArgumentList.Add(argument);
             }
+            startInfo.ArgumentList.Add(ZygoteProcessProtocol.IpcEndpointOption);
+            startInfo.ArgumentList.Add(endpointPath);
 
-            process = new Process
-            {
-                StartInfo = startInfo,
-            };
+            process = new Process { StartInfo = startInfo };
 
             if (!process.Start())
             {
                 process.Dispose();
+                await server.DisposeAsync().ConfigureAwait(false);
                 return new ZygoteLaunchResult(
                     ZygoteLaunchStatus.LaunchFailed,
                     null,
@@ -60,6 +80,7 @@ public sealed class ZygoteProcessSupervisor
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException)
         {
             process?.Dispose();
+            await server.DisposeAsync().ConfigureAwait(false);
             return new ZygoteLaunchResult(
                 ZygoteLaunchStatus.LaunchFailed,
                 null,
@@ -67,144 +88,187 @@ public sealed class ZygoteProcessSupervisor
                 null);
         }
 
-        // 启动阶段：stderr 用可取消的后台任务持续消费，防止管道缓冲满阻塞子进程。
-        // 该任务由 handle 在 dispose 时取消/协调；失败路径会等待它到结束。
-        using var startupCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var lifetimeCts = new CancellationTokenSource();
+        var startupCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, lifetimeCts.Token);
         startupCts.CancelAfter(options.EffectiveStartupTimeout);
 
-        var stderrTask = ReadStderrLoopAsync(process.StandardError, startupCts.Token);
+        var stderrBuffer = new BoundedTextBuffer(MaxDiagnosticChars);
+        var stderrTask = DrainAsync(process.StandardError, stderrBuffer, lifetimeCts.Token);
+        var stdoutTask = DrainAsync(process.StandardOutput, null, lifetimeCts.Token);
 
+        IpcSocketConnection? connection = null;
         try
         {
-            while (true)
+            var acceptTask = server.AcceptAsync(startupCts.Token);
+            var exitTask = process.WaitForExitAsync(startupCts.Token);
+            var first = await Task.WhenAny(acceptTask, exitTask).ConfigureAwait(false);
+
+            if (first == exitTask)
             {
-                var line = await process.StandardOutput.ReadLineAsync(startupCts.Token);
-                if (line is null)
+                if (!exitTask.IsCompletedSuccessfully)
                 {
-                    // stdout 关闭：进程退出，未报告就绪。
-                    await WaitForExitBestEffortAsync(process).ConfigureAwait(false);
-                    var stderr = await ReadStderrBestEffortAsync(stderrTask).ConfigureAwait(false);
-                    var exitCode = process.HasExited ? process.ExitCode : (int?)null;
-                    var error = string.IsNullOrWhiteSpace(stderr)
-                        ? "Zygote exited before reporting readiness."
-                        : $"Zygote exited before reporting readiness: {stderr.Trim()}";
-                    process.Dispose();
-                    return new ZygoteLaunchResult(
-                        ZygoteLaunchStatus.ExitedBeforeReady,
-                        exitCode,
-                        error,
-                        null);
+                    await exitTask.ConfigureAwait(false);
                 }
 
-                if (ZygoteProcessProtocol.IsReadyLine(line))
-                {
-                    // 就绪：把 stdout/stderr 的持续消费交给 handle，
-                    // 使用独立于 startupCts 的 token（startupCts 即将释放）。
-                    var lifetimeCts = new CancellationTokenSource();
-                    var drainTasks = new[]
-                    {
-                        DrainAsync(process.StandardOutput, lifetimeCts.Token),
-                        DrainAsync(process.StandardError, lifetimeCts.Token),
-                    };
-                    return new ZygoteLaunchResult(
-                        ZygoteLaunchStatus.Running,
-                        null,
-                        null,
-                        new ZygoteProcessHandle(process, lifetimeCts, drainTasks));
-                }
+                startupCts.Cancel();
+                var exitCode = process.HasExited ? process.ExitCode : (int?)null;
+                var stderr = await ReadDiagnosticsAsync(stderrTask, stderrBuffer).ConfigureAwait(false);
+                var error = string.IsNullOrWhiteSpace(stderr)
+                    ? "Zygote exited before IPC handshake."
+                    : $"Zygote exited before IPC handshake: {stderr}";
+                lifetimeCts.Cancel();
+                await ObserveAsync(acceptTask).ConfigureAwait(false);
+                await ObserveAsync(exitTask).ConfigureAwait(false);
+                await BestEffortAsync(Task.WhenAll(stdoutTask, stderrTask)).ConfigureAwait(false);
+                await server.DisposeAsync().ConfigureAwait(false);
+                startupCts.Dispose();
+                lifetimeCts.Dispose();
+                process.Dispose();
+                return new ZygoteLaunchResult(
+                    ZygoteLaunchStatus.ExitedBeforeReady,
+                    exitCode,
+                    error,
+                    null);
             }
+
+            connection = await acceptTask.ConfigureAwait(false);
+            await server.DisposeAsync().ConfigureAwait(false);
+
+            var client = new ZygoteControlClient(connection);
+            await client.HandshakeAsync(Environment.ProcessId, startupCts.Token).ConfigureAwait(false);
+
+            startupCts.CancelAfter(Timeout.Infinite);
+            _ = ObserveExitAndDisposeAsync(exitTask, startupCts);
+            return new ZygoteLaunchResult(
+                ZygoteLaunchStatus.Running,
+                null,
+                null,
+                new ZygoteProcessHandle(process, connection, lifetimeCts, new[] { stdoutTask, stderrTask }));
         }
         catch (OperationCanceledException)
         {
-            if (cancellationToken.IsCancellationRequested)
+            var cancelledByHost = cancellationToken.IsCancellationRequested;
+            await CleanupFailedStartAsync(process, connection, server, stderrTask, stdoutTask, lifetimeCts).ConfigureAwait(false);
+            startupCts.Dispose();
+            if (cancelledByHost)
             {
-                await KillAndDisposeAsync(process, stderrTask).ConfigureAwait(false);
                 throw;
             }
 
-            await KillAndDisposeAsync(process, stderrTask).ConfigureAwait(false);
             return new ZygoteLaunchResult(
                 ZygoteLaunchStatus.StartupTimedOut,
                 null,
-                $"Zygote did not report readiness within {options.EffectiveStartupTimeout}.",
+                $"Zygote did not complete IPC handshake within {options.EffectiveStartupTimeout}.",
+                null);
+        }
+        catch (IpcException ex)
+        {
+            var exitCode = process.HasExited ? process.ExitCode : (int?)null;
+            await CleanupFailedStartAsync(process, connection, server, stderrTask, stdoutTask, lifetimeCts).ConfigureAwait(false);
+            startupCts.Dispose();
+            return new ZygoteLaunchResult(
+                ZygoteLaunchStatus.HandshakeFailed,
+                exitCode,
+                ex.Message,
                 null);
         }
         catch
         {
-            await KillAndDisposeAsync(process, stderrTask).ConfigureAwait(false);
+            await CleanupFailedStartAsync(process, connection, server, stderrTask, stdoutTask, lifetimeCts).ConfigureAwait(false);
+            startupCts.Dispose();
             throw;
         }
     }
 
-    /// <summary>
-    /// 持续读 stderr 直到流结束或取消。内部吞掉所有异常，避免 unobserved task。
-    /// </summary>
-    private static async Task ReadStderrLoopAsync(StreamReader reader, CancellationToken cancellationToken)
+    private static async Task<string> ReadDiagnosticsAsync(Task stderrTask, BoundedTextBuffer buffer)
+    {
+        await BestEffortAsync(stderrTask).ConfigureAwait(false);
+        return buffer.ToString();
+    }
+
+    private static async Task DrainAsync(StreamReader reader, BoundedTextBuffer? buffer, CancellationToken cancellationToken)
     {
         try
         {
-            while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is not null)
+            while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
             {
+                buffer?.Append(line + Environment.NewLine);
             }
         }
         catch (OperationCanceledException)
         {
+            // 退出/失败路径会取消读取任务。
         }
         catch (ObjectDisposedException)
         {
+            // 进程句柄已释放。
         }
         catch (IOException)
         {
+            // 子进程管道关闭。
         }
     }
 
-    private static async Task WaitForExitBestEffortAsync(Process process)
+    private static async Task ObserveExitAndDisposeAsync(Task exitTask, CancellationTokenSource startupCts)
+    {
+        await ObserveAsync(exitTask).ConfigureAwait(false);
+        startupCts.Dispose();
+    }
+
+    private static async Task ObserveAsync(Task task)
     {
         try
         {
-            using var cts = new CancellationTokenSource(BestEffortTimeout);
-            await process.WaitForExitAsync(cts.Token).ConfigureAwait(false);
+            await task.ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
-            // 超时未退出：尽力杀掉，避免孤儿进程。
-            TryKill(process);
+            // 启动失败时等待任务被取消属于预期。
+        }
+        catch (IOException)
+        {
+            // 进程退出后等待任务可能因句柄释放失败。
         }
         catch (InvalidOperationException)
         {
+            // 进程已释放。
         }
     }
 
-    private static async Task<string> ReadStderrBestEffortAsync(Task stderrTask)
+    private static async Task BestEffortAsync(Task task)
     {
         try
         {
-            await stderrTask.WaitAsync(BestEffortTimeout).ConfigureAwait(false);
+            await task.WaitAsync(BestEffortTimeout).ConfigureAwait(false);
         }
         catch (TimeoutException)
         {
-            return string.Empty;
+            // 进程未在时限内退出/排空，继续走强制清理。
         }
         catch (Exception)
         {
-            return string.Empty;
+            // 清理阶段只保证资源释放，原始错误已由调用方保留。
         }
-
-        return string.Empty;
     }
 
-    private static async Task KillAndDisposeAsync(Process process, Task stderrTask)
+    private static async Task CleanupFailedStartAsync(
+        Process process,
+        IpcSocketConnection? connection,
+        IpcSocketServer server,
+        Task stderrTask,
+        Task stdoutTask,
+        CancellationTokenSource lifetimeCts)
     {
         TryKill(process);
-        // 等 stderr 读取任务结束，避免它与 Dispose 竞争。
-        try
+        lifetimeCts.Cancel();
+        await server.DisposeAsync().ConfigureAwait(false);
+        if (connection is not null)
         {
-            await stderrTask.WaitAsync(BestEffortTimeout).ConfigureAwait(false);
-        }
-        catch (Exception)
-        {
+            await connection.DisposeAsync().ConfigureAwait(false);
         }
 
+        await BestEffortAsync(Task.WhenAll(stderrTask, stdoutTask)).ConfigureAwait(false);
+        lifetimeCts.Dispose();
         process.Dispose();
     }
 
@@ -225,22 +289,35 @@ public sealed class ZygoteProcessSupervisor
         }
     }
 
-    private static async Task DrainAsync(StreamReader reader, CancellationToken cancellationToken)
+    private sealed class BoundedTextBuffer
     {
-        try
+        private readonly int _maxChars;
+        private readonly StringBuilder _builder = new();
+        private readonly object _sync = new();
+
+        public BoundedTextBuffer(int maxChars)
         {
-            while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is not null)
+            _maxChars = maxChars;
+        }
+
+        public void Append(string text)
+        {
+            lock (_sync)
             {
+                _builder.Append(text);
+                if (_builder.Length > _maxChars)
+                {
+                    _builder.Remove(0, _builder.Length - _maxChars);
+                }
             }
         }
-        catch (OperationCanceledException)
+
+        public override string ToString()
         {
-        }
-        catch (ObjectDisposedException)
-        {
-        }
-        catch (IOException)
-        {
+            lock (_sync)
+            {
+                return _builder.ToString().Trim();
+            }
         }
     }
 }

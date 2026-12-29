@@ -46,8 +46,10 @@ KERNEL_DLL="$ROOT/src/Starcloud.KernelEntry/bin/Debug/net10.0/Starcloud.KernelEn
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-printf '#!/bin/sh\necho "STARCLOUD_ZYGOTE_READY 1"\nexit 0\n' > "$TMP/zygote-ok.sh"
-printf '#!/bin/sh\necho "STARCLOUD_ZYGOTE_READY 1"\nexit 7\n' > "$TMP/zygote-crash.sh"
+HELPER="$ROOT/test/Starcloud.KernelCore.Tests.Helper/bin/Debug/net10.0/Starcloud.KernelCore.Tests.Helper"
+[ -f "$HELPER" ] || fail "找不到 helper：$HELPER"
+printf '#!/bin/sh\nexec "%s" exits-after-ready "$@"\n' "$HELPER" > "$TMP/zygote-ok.sh"
+printf '#!/bin/sh\nexec "%s" crash-after-ready "$@"\n' "$HELPER" > "$TMP/zygote-crash.sh"
 chmod +x "$TMP/zygote-ok.sh" "$TMP/zygote-crash.sh"
 
 run_kernel() {

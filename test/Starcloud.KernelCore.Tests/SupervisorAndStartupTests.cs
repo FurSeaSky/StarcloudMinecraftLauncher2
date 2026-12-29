@@ -80,6 +80,20 @@ public sealed class ZygoteProcessSupervisorTests
     }
 
     [Fact]
+    public async Task StartAsync_ReportsHandshakeFailedForInvalidHandshakeResponse()
+    {
+        var supervisor = new ZygoteProcessSupervisor();
+        var result = await supervisor.StartAsync(new ZygoteStartOptions(
+            HelperExecutablePath(),
+            new[] { "bad-handshake" },
+            StartupTimeout: TimeSpan.FromSeconds(5)));
+
+        Assert.Equal(ZygoteLaunchStatus.HandshakeFailed, result.Status);
+        Assert.Null(result.Handle);
+        Assert.NotNull(result.Error);
+    }
+
+    [Fact]
     public async Task StartAsync_PropagatesExternalCancellationAndKillsProcess()
     {
         var supervisor = new ZygoteProcessSupervisor();
@@ -269,6 +283,9 @@ public sealed class KernelLauncherOutcomeTests
 
         var timeout = context.CreateLauncher("never-ready", TimeSpan.FromMilliseconds(300));
         Assert.Equal(KernelRunOutcome.ZygoteStartupTimedOut, (await timeout.RunAsync()).Outcome);
+
+        var badHandshake = context.CreateLauncher("bad-handshake");
+        Assert.Equal(KernelRunOutcome.ZygoteLaunchFailed, (await badHandshake.RunAsync()).Outcome);
     }
 
     private sealed class LauncherTestContext : IAsyncDisposable

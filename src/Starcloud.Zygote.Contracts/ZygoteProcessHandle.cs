@@ -1,17 +1,26 @@
-using System.ComponentModel;
 using System.Diagnostics;
+using Starcloud.Ipc;
+using Starcloud.Ipc.exception;
 
 namespace Starcloud.Zygote.Contracts;
 
 public sealed class ZygoteProcessHandle : IAsyncDisposable
 {
+    private static readonly TimeSpan ShutdownTimeout = TimeSpan.FromSeconds(5);
+
     private readonly Process _process;
+    private readonly IpcSocketConnection _connection;
     private readonly CancellationTokenSource _lifetimeCts;
     private readonly Task[] _drainTasks;
 
-    internal ZygoteProcessHandle(Process process, CancellationTokenSource lifetimeCts, Task[] drainTasks)
+    internal ZygoteProcessHandle(
+        Process process,
+        IpcSocketConnection connection,
+        CancellationTokenSource lifetimeCts,
+        Task[] drainTasks)
     {
         _process = process;
+        _connection = connection;
         _lifetimeCts = lifetimeCts;
         _drainTasks = drainTasks;
     }
@@ -25,6 +34,45 @@ public sealed class ZygoteProcessHandle : IAsyncDisposable
     public Task WaitForExitAsync(CancellationToken cancellationToken = default) =>
         _process.WaitForExitAsync(cancellationToken);
 
+    public async Task<bool> RequestShutdownAsync(CancellationToken cancellationToken = default)
+    {
+        var client = new ZygoteControlClient(_connection);
+        try
+        {
+            await client.RequestShutdownAsync(cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is IpcException or ObjectDisposedException)
+        {
+            return false;
+        }
+    }
+
+    public async Task<bool> ShutdownGracefullyAsync(CancellationToken cancellationToken = default)
+    {
+        if (_process.HasExited)
+        {
+            return true;
+        }
+
+        try
+        {
+            await RequestShutdownAsync(cancellationToken).ConfigureAwait(false);
+            using var waitCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            waitCts.CancelAfter(ShutdownTimeout);
+            await _process.WaitForExitAsync(waitCts.Token).ConfigureAwait(false);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+    }
+
     public void Kill()
     {
         try
@@ -37,7 +85,7 @@ public sealed class ZygoteProcessHandle : IAsyncDisposable
         catch (InvalidOperationException)
         {
         }
-        catch (Win32Exception)
+        catch (System.ComponentModel.Win32Exception)
         {
         }
     }
@@ -46,7 +94,6 @@ public sealed class ZygoteProcessHandle : IAsyncDisposable
     {
         Kill();
 
-        // 取消 drain，避免与 Dispose 竞争读取已释放流。
         try
         {
             _lifetimeCts.Cancel();
@@ -54,7 +101,16 @@ public sealed class ZygoteProcessHandle : IAsyncDisposable
         catch (ObjectDisposedException)
         {
         }
-        await Task.WhenAll(_drainTasks).WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+
+        await _connection.DisposeAsync().ConfigureAwait(false);
+
+        try
+        {
+            await Task.WhenAll(_drainTasks).WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+        }
 
         _lifetimeCts.Dispose();
         _process.Dispose();
