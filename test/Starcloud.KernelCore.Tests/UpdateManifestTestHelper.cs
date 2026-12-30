@@ -39,7 +39,7 @@ internal static class UpdateManifestTestHelper
         string downloadUrl = "https://updates.example.test/kernel-2.0.0.zip",
         string sha256 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         long size = 100,
-        string targetPlatform = Platform) => new(
+        string? targetPlatform = null) => new(
         version,
         UpdateComponent.Kernel,
         severity,
@@ -48,7 +48,7 @@ internal static class UpdateManifestTestHelper
         sha256,
         size,
         "notes",
-        targetPlatform);
+        targetPlatform ?? Platform);
 
     public static byte[] CreateZipBytes(params (string Path, string Content)[] entries)
     {
