@@ -9,7 +9,7 @@ internal static class Program
 {
     public static async Task<int> Main(string[] args)
     {
-        var mode = args.Length > 0 ? args[0] : "never-ready";
+        var mode = Environment.GetEnvironmentVariable("STARCLOUD_TEST_HELPER_MODE") ?? (args.Length > 0 ? args[0] : "never-ready");
         var endpoint = ReadOption(args, "--ipc-endpoint");
 
         switch (mode)
