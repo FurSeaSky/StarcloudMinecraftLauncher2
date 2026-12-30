@@ -12,6 +12,10 @@ echo "== 1. 构建 =="
 dotnet build Starcloud-Minecraft-Launcher.slnx -c Debug --nologo -v q
 pass "dotnet build 成功"
 
+echo "== 1.1 C# 格式检查 =="
+dotnet format whitespace Starcloud-Minecraft-Launcher.slnx --verify-no-changes --no-restore --include test/Starcloud.Zygote.Core.Tests/PluginIpcEndToEndTests.cs
+pass "新增 IPC 集成测试格式检查通过"
+
 echo "== 2. 单元测试 =="
 dotnet test Starcloud-Minecraft-Launcher.slnx -c Debug --no-build --nologo
 pass "dotnet test 全部通过"
