@@ -67,7 +67,9 @@ run_kernel() {
   local name="$1"; shift
   local log="$TMP/$name.log"
   set +e
-  HTTPS_PROXY=http://127.0.0.1:1 HTTP_PROXY=http://127.0.0.1:1 \\\n  https_proxy=http://127.0.0.1:1 http_proxy=http://127.0.0.1:1 \\\n    timeout --signal=TERM --kill-after=5s 20s dotnet "$KERNEL_DLL" "$@" >"$log" 2>&1
+  HTTPS_PROXY=http://127.0.0.1:1 HTTP_PROXY=http://127.0.0.1:1 \
+  https_proxy=http://127.0.0.1:1 http_proxy=http://127.0.0.1:1 \
+    timeout --signal=TERM --kill-after=5s 20s dotnet "$KERNEL_DLL" "$@" >"$log" 2>&1
   CODE=$?
   set -e
   cat "$log"
