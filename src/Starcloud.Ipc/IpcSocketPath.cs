@@ -39,7 +39,9 @@ public static class IpcSocketPath
         // also be long; use a short per-user directory instead of a Unix-only /tmp.
         var shortRoot = OperatingSystem.IsWindows()
             ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".starcloud-ipc")
-            : "/tmp";
+            : OperatingSystem.IsMacOS()
+                ? "/private/tmp"
+                : "/tmp";
         path = Path.Combine(shortRoot, fileName);
         if (!FitsPlatformLimit(path))
         {
