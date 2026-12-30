@@ -51,6 +51,28 @@ public sealed class ZygoteProcessSupervisorTests
     }
 
     [Fact]
+    public async Task StartAsync_CallbackFailureDoesNotStopPipeDrainOrBlockChildProcess()
+    {
+        var callbackCount = 0;
+        var supervisor = new ZygoteProcessSupervisor(_ =>
+        {
+            Interlocked.Increment(ref callbackCount);
+            throw new InvalidOperationException("simulated log sink failure");
+        });
+
+        var result = await supervisor.StartAsync(new ZygoteStartOptions(
+            HelperExecutablePath(),
+            new[] { "callback-throws" },
+            StartupTimeout: TimeSpan.FromSeconds(10)));
+
+        Assert.Equal(ZygoteLaunchStatus.ExitedBeforeReady, result.Status);
+        Assert.Equal(4, result.ExitCode);
+        Assert.Contains("callback-throws-completed", result.Error);
+        Assert.True(Volatile.Read(ref callbackCount) >= 20_000);
+        Assert.Null(result.Handle);
+    }
+
+    [Fact]
     public async Task StartAsync_ForwardsStdoutAndStderrLines()
     {
         var lines = new List<Starcloud.Zygote.Contracts.dto.ZygoteProcessOutputLine>();
@@ -277,7 +299,7 @@ public sealed class KernelVersionAndRecoveryTests
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(baseDirectory, recursive: true);
         }
     }
 }

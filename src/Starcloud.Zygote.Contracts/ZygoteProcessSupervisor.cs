@@ -204,7 +204,7 @@ public sealed class ZygoteProcessSupervisor
             while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
             {
                 buffer?.Append(line + Environment.NewLine);
-                _output?.Invoke(new ZygoteProcessOutputLine(line, isStandardError));
+                ForwardOutputSafely(new ZygoteProcessOutputLine(line, isStandardError));
             }
         }
         catch (OperationCanceledException)
@@ -218,6 +218,32 @@ public sealed class ZygoteProcessSupervisor
         catch (IOException)
         {
             // 子进程管道关闭。
+        }
+    }
+
+    private void ForwardOutputSafely(ZygoteProcessOutputLine line)
+    {
+        if (_output is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _output(line);
+        }
+        catch (Exception ex)
+        {
+            // 日志接收端故障不能停止排空子进程管道，否则可能反向阻塞 Zygote。
+            try
+            {
+                Console.Error.WriteLine(
+                    $"[ZygoteProcessSupervisor] 输出转发回调失败（stderr={line.IsStandardError}）：{ex}");
+            }
+            catch (Exception)
+            {
+                // 即使诊断输出不可用，也必须继续排空原始子进程管道。
+            }
         }
     }
 

@@ -18,6 +18,13 @@ internal static class Program
                 Console.WriteLine("stdout-before-ready");
                 Console.Error.WriteLine("boom");
                 return 3;
+            case "callback-throws":
+                for (var i = 0; i < 20_000; i++)
+                {
+                    Console.WriteLine($"stdout-line-{i:D5}");
+                }
+                Console.Error.WriteLine("callback-throws-completed");
+                return 4;
             case "never-ready":
                 await Task.Delay(Timeout.Infinite);
                 return 0;
