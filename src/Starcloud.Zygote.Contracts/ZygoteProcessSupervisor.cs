@@ -120,14 +120,17 @@ public sealed class ZygoteProcessSupervisor
 
                 startupCts.Cancel();
                 var exitCode = process.HasExited ? process.ExitCode : (int?)null;
-                var stderr = await ReadDiagnosticsAsync(stderrTask, stderrBuffer).ConfigureAwait(false);
+
+                // WaitForExitAsync only confirms process termination; redirected pipe readers may
+                // still have buffered output to consume. Let both readers reach EOF before cancelling.
+                await BestEffortAsync(Task.WhenAll(stdoutTask, stderrTask)).ConfigureAwait(false);
+                lifetimeCts.Cancel();
+                var stderr = stderrBuffer.ToString();
                 var error = string.IsNullOrWhiteSpace(stderr)
                     ? "Zygote exited before IPC handshake."
                     : $"Zygote exited before IPC handshake: {stderr}";
-                lifetimeCts.Cancel();
                 await ObserveAsync(acceptTask).ConfigureAwait(false);
                 await ObserveAsync(exitTask).ConfigureAwait(false);
-                await BestEffortAsync(Task.WhenAll(stdoutTask, stderrTask)).ConfigureAwait(false);
                 await server.DisposeAsync().ConfigureAwait(false);
                 startupCts.Dispose();
                 lifetimeCts.Dispose();
@@ -186,12 +189,6 @@ public sealed class ZygoteProcessSupervisor
             startupCts.Dispose();
             throw;
         }
-    }
-
-    private static async Task<string> ReadDiagnosticsAsync(Task stderrTask, BoundedTextBuffer buffer)
-    {
-        await BestEffortAsync(stderrTask).ConfigureAwait(false);
-        return buffer.ToString();
     }
 
     private async Task DrainAsync(
