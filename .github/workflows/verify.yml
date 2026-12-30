@@ -18,10 +18,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  linux-verify:
-    name: Linux build, unit and integration tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+  verify:
+    name: Verify (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            name: Linux
+          - os: windows-latest
+            name: Windows
+          - os: macos-latest
+            name: macOS
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -33,57 +43,38 @@ jobs:
           cache: true
           cache-dependency-path: '**/*.csproj'
 
-      - name: Install script dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y jq
-
       - name: Restore
         run: dotnet restore Starcloud-Minecraft-Launcher.slnx --nologo
 
       - name: Build
         run: dotnet build Starcloud-Minecraft-Launcher.slnx -c Release --no-restore --nologo
 
-      - name: Unit and integration tests
-        run: timeout --signal=TERM --kill-after=10s 900s dotnet test Starcloud-Minecraft-Launcher.slnx -c Release --no-build --no-restore --nologo --blame-hang-timeout 3m --blame-hang-dump-type none --logger "trx;LogFileName=linux-tests.trx"
+      - name: Run the shared unit and integration test suite
+        run: dotnet test Starcloud-Minecraft-Launcher.slnx -c Release --no-build --no-restore --nologo --blame-hang-timeout 3m --blame-hang-dump-type none --logger "trx;LogFileName=${{ matrix.name }}-tests.trx"
 
-      - name: Publish and deployment integration tests
+      # These scripts currently exercise Linux-specific process and shell behavior.
+      # They remain an additional Linux gate, not a substitute for the shared test suite.
+      - name: Install Linux script dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y jq
+
+      - name: Publish and deployment script integration tests
+        if: runner.os == 'Linux'
         run: |
           bash scripts/tests/plugin-manifest-scripts.test.sh
           bash scripts/tests/deploy-plugin.test.sh
 
       - name: Kernel process end-to-end verification
+        if: runner.os == 'Linux'
         run: bash scripts/verify.sh
 
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-results-linux
+          name: test-results-${{ matrix.name }}
           path: '**/TestResults/**/*.trx'
           if-no-files-found: ignore
           retention-days: 14
-
-  windows-build:
-    name: Windows build and portable KernelCore tests
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup .NET 10
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-          cache: true
-          cache-dependency-path: '**/*.csproj'
-
-      - name: Restore
-        run: dotnet restore Starcloud-Minecraft-Launcher.slnx --nologo
-
-      - name: Build
-        run: dotnet build Starcloud-Minecraft-Launcher.slnx -c Release --no-restore --nologo
-
-      - name: Platform-independent KernelCore tests
-        run: dotnet test Starcloud-Minecraft-Launcher.slnx -c Release --no-build --no-restore --nologo --blame-hang-timeout 3m --blame-hang-dump-type none --filter "FullyQualifiedName!~Starcloud.Zygote.Core.Tests"
