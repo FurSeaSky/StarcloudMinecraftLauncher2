@@ -1,4 +1,5 @@
 using System.Text;
+using Starcloud.Ipc.exception;
 
 namespace Starcloud.Ipc;
 
