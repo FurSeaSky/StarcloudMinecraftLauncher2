@@ -123,11 +123,36 @@ public sealed class LifecycleTests
             publish.StartInfo.ArgumentList.Add("--nologo");
             publish.StartInfo.ArgumentList.Add("--verbosity");
             publish.StartInfo.ArgumentList.Add("quiet");
+            // This test runs inside dotnet test. Disable MSBuild build servers and
+            // node reuse so the nested publish cannot contend with the outer test build.
+            publish.StartInfo.ArgumentList.Add("--disable-build-servers");
+            publish.StartInfo.ArgumentList.Add("--no-restore");
+            publish.StartInfo.ArgumentList.Add("-m:1");
+            publish.StartInfo.ArgumentList.Add("-nodeReuse:false");
             Assert.True(publish.Start(), "failed to start dotnet publish");
             var stdoutTask = publish.StandardOutput.ReadToEndAsync();
             var stderrTask = publish.StandardError.ReadToEndAsync();
             using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
-            await publish.WaitForExitAsync(timeout.Token);
+            try
+            {
+                await publish.WaitForExitAsync(timeout.Token);
+            }
+            catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+            {
+                try
+                {
+                    publish.Kill(entireProcessTree: true);
+                    await publish.WaitForExitAsync();
+                }
+                catch (InvalidOperationException)
+                {
+                    // The process exited between the timeout and Kill.
+                }
+
+                throw new TimeoutException(
+                    "dotnet publish exceeded the 3-minute integration-test timeout.");
+            }
+
             var stdout = await stdoutTask;
             var stderr = await stderrTask;
             Assert.True(publish.ExitCode == 0,
