@@ -81,14 +81,7 @@ public sealed class SharedMemoryIpcConnection : IIpcConnection
         var directory = Path.GetDirectoryName(fullPath);
         if (!string.IsNullOrWhiteSpace(directory))
         {
-            var directoryExisted = Directory.Exists(directory);
-            Directory.CreateDirectory(directory);
-            if (!directoryExisted && !OperatingSystem.IsWindows())
-            {
-                File.SetUnixFileMode(
-                    directory,
-                    UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-            }
+            IpcPrivateDirectory.Ensure(directory);
         }
 
         TryDeleteFile(fullPath);
@@ -98,7 +91,7 @@ public sealed class SharedMemoryIpcConnection : IIpcConnection
         {
             Mode = FileMode.CreateNew,
             Access = FileAccess.ReadWrite,
-            Share = FileShare.ReadWrite,
+            Share = FileShare.ReadWrite | FileShare.Delete,
         };
         if (!OperatingSystem.IsWindows())
         {
@@ -157,7 +150,7 @@ public sealed class SharedMemoryIpcConnection : IIpcConnection
                 MemoryMappedFile? map = null;
                 try
                 {
-                    stream = new FileStream(fullPath, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
+                    stream = new FileStream(fullPath, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
                     var fileSize = stream.Length;
                     if (fileSize < HeaderSize + 2L * MinCapacity)
                     {
