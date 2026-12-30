@@ -108,6 +108,7 @@ public sealed class LifecycleTests
                 StartInfo = new ProcessStartInfo
                 {
                     FileName = "dotnet",
+                    WorkingDirectory = repositoryRoot,
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
                     UseShellExecute = false,
