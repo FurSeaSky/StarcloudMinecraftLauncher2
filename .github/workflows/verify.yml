@@ -26,10 +26,13 @@ jobs:
         include:
           - os: ubuntu-latest
             name: Linux
+            rid: linux-x64
           - os: windows-latest
             name: Windows
+            rid: win-x64
           - os: macos-latest
             name: macOS
+            rid: osx-arm64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -52,8 +55,8 @@ jobs:
       - name: Run the shared unit and integration test suite
         run: dotnet test Starcloud-Minecraft-Launcher.slnx -c Release --no-build --no-restore --nologo --blame-hang-timeout 3m --blame-hang-dump-type none --logger "trx;LogFileName=${{ matrix.name }}-tests.trx"
 
-      # These scripts currently exercise Linux-specific process and shell behavior.
-      # They remain an additional Linux gate, not a substitute for the shared test suite.
+      # Shell-based manifest/deployment checks remain supplementary Linux checks.
+      # KernelEntry lifecycle coverage is exercised by the shared .NET test suite on all runners.
       - name: Install Linux script dependencies
         if: runner.os == 'Linux'
         run: |
@@ -66,9 +69,16 @@ jobs:
           bash scripts/tests/plugin-manifest-scripts.test.sh
           bash scripts/tests/deploy-plugin.test.sh
 
-      - name: Kernel process end-to-end verification
-        if: runner.os == 'Linux'
-        run: bash scripts/verify.sh
+      - name: Self-contained publish smoke test
+        shell: pwsh
+        run: |
+          $publishDir = "artifacts/publish/${{ matrix.rid }}"
+          dotnet publish src/Starcloud.KernelEntry/Starcloud.KernelEntry.csproj -c Release -r ${{ matrix.rid }} --self-contained true --output $publishDir --nologo
+          if ($LASTEXITCODE -ne 0) { throw "Self-contained publish failed for ${{ matrix.rid }}" }
+          if (!(Test-Path "$publishDir/Starcloud.KernelEntry.dll")) { throw "KernelEntry assembly missing for ${{ matrix.rid }}" }
+          if (!(Test-Path "$publishDir/Starcloud.Zygote.dll")) { throw "Zygote assembly missing for ${{ matrix.rid }}" }
+          $hostName = if ($IsWindows) { "Starcloud.KernelEntry.exe" } else { "Starcloud.KernelEntry" }
+          if (!(Test-Path "$publishDir/$hostName")) { throw "Native app host missing: $hostName" }
 
       - name: Upload test results
         if: always()
