@@ -30,6 +30,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y jq
+      - name: Install script dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y jq
       - name: Run complete verification suite
         run: bash scripts/verify.sh
 
@@ -88,7 +92,7 @@ jobs:
       - name: Generate SHA-256 checksums
         shell: pwsh
         run: |
-          Get-ChildItem artifacts/dist -File | ForEach-Object {
+          Get-ChildItem artifacts/dist -File | Where-Object { $_.Extension -ne '.sha256' } | ForEach-Object {
             $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
             "$hash  $($_.Name)" | Out-File -FilePath "$($_.FullName).sha256" -Encoding ascii
           }
