@@ -186,8 +186,33 @@ public sealed class LifecycleTests
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            await DeleteDirectoryAfterPluginUnloadAsync(root);
         }
+    }
+
+    private static async Task DeleteDirectoryAfterPluginUnloadAsync(string path)
+    {
+        // Collectible AssemblyLoadContext unload is asynchronous. On Windows,
+        // loaded plugin files remain locked until the context is collected.
+        for (var attempt = 0; attempt < 10; attempt++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+
+            try
+            {
+                Directory.Delete(path, recursive: true);
+                return;
+            }
+            catch (Exception ex) when (
+                attempt < 9 && ex is IOException or UnauthorizedAccessException)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(100));
+            }
+        }
+
+        Directory.Delete(path, recursive: true);
     }
 
     private static string FindRepositoryRoot()
