@@ -627,26 +627,13 @@ public sealed class CommunicationHub : IAsyncDisposable
                 sharedMemoryPath = Path.Combine(
                     _sharedMemoryDirectory,
                     $"plugin-{hello.PluginId}-{Guid.NewGuid():N}.smem");
-                var sharedMemoryServer = SharedMemoryIpcConnection.CreateServer(sharedMemoryPath);
-                await connection.SendAsync(
-                    PluginIpcProtocol.CreateHelloResponse(
-                        true,
-                        null,
-                        helloEnvelope.CorrelationId,
-                        hello.PluginId,
-                        sharedMemoryPath),
-                    cancellationToken).ConfigureAwait(false);
-                _logger.Debug($"插件 {hello.PluginId} 将使用共享内存通道：{sharedMemoryPath}");
+                activeConnection = SharedMemoryIpcConnection.CreateServer(sharedMemoryPath);
                 controlConnection = connection;
-                activeConnection = sharedMemoryServer;
-            }
-            else
-            {
-                await connection.SendAsync(
-                    PluginIpcProtocol.CreateHelloResponse(true, null, helloEnvelope.CorrelationId, hello.PluginId),
-                    cancellationToken).ConfigureAwait(false);
             }
 
+            // 先发布可用 session，再发送 accepted=true。
+            // 握手响应是客户端开始使用该会话的屏障；若先 ACK，客户端可能在
+            // GetRemotePluginIds/服务路由可见之前继续执行，形成注册竞态。
             route = _routes.GetOrAdd(hello.PluginId, static id => new RemoteRoute(id));
             route.UpdateOperations(hello.Operations ?? Array.Empty<PluginOperationDescriptor>());
             session = new RemoteSession(activeConnection);
@@ -664,6 +651,25 @@ public sealed class CommunicationHub : IAsyncDisposable
                 {
                     _logger.Debug($"释放插件 {hello.PluginId} 的旧 IPC 连接时出错：{ex.Message}");
                 }
+            }
+
+            if (sharedMemoryPath is not null)
+            {
+                await connection.SendAsync(
+                    PluginIpcProtocol.CreateHelloResponse(
+                        true,
+                        null,
+                        helloEnvelope.CorrelationId,
+                        hello.PluginId,
+                        sharedMemoryPath),
+                    cancellationToken).ConfigureAwait(false);
+                _logger.Debug($"插件 {hello.PluginId} 将使用共享内存通道：{sharedMemoryPath}");
+            }
+            else
+            {
+                await connection.SendAsync(
+                    PluginIpcProtocol.CreateHelloResponse(true, null, helloEnvelope.CorrelationId, hello.PluginId),
+                    cancellationToken).ConfigureAwait(false);
             }
 
             var operations = hello.Operations ?? Array.Empty<PluginOperationDescriptor>();
