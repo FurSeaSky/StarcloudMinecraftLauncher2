@@ -206,7 +206,7 @@ public sealed class LifecycleTests
                 return;
             }
             catch (Exception ex) when (
-                attempt < 9 && ex is IOException or UnauthorizedAccessException)
+                attempt < 9 && (ex is IOException or UnauthorizedAccessException))
             {
                 await Task.Delay(TimeSpan.FromMilliseconds(100));
             }
