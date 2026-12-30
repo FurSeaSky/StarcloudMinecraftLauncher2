@@ -187,6 +187,12 @@ public sealed class ZygoteHost : IAsyncDisposable
             return false;
         }
 
+        if (!File.Exists(realEntry) || Directory.Exists(realEntry))
+        {
+            error = $"插件入口文件不存在或不是普通文件：{manifest.RuntimeEntry}";
+            return false;
+        }
+
         // 解析后返回真实路径；Initialize 到 StartAsync 之间仍存在 TOCTOU 窗口（见 ADR-0004）。
         entryPath = realEntry;
         return true;
