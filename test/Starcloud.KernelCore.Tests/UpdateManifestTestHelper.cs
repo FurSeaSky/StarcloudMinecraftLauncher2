@@ -9,7 +9,7 @@ namespace Starcloud.KernelCore.Tests;
 
 internal static class UpdateManifestTestHelper
 {
-    public const string Platform = "linux-x64";
+    public static string Platform => PlatformInfo.Current;
 
     public static (string PublicKeyHex, string Json, string Signature) CreateSignedManifest(
         UpdateManifest manifest,
