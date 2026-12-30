@@ -35,6 +35,21 @@ if ! jq -e '
 fi
 
 PLUGIN_ID="$(jq -r '.id' "$SOURCE_MANIFEST")"
+API_VERSION="$(jq -r '.apiVersion' "$SOURCE_MANIFEST")"
+PLUGIN_VERSION="$(jq -r '.version' "$SOURCE_MANIFEST")"
+RUNTIME_TYPE="$(jq -r '.runtime.type' "$SOURCE_MANIFEST")"
+if [[ "$API_VERSION" != "1" ]]; then
+    echo "错误：不支持的插件 API 版本：$API_VERSION（当前支持：1）。" >&2
+    exit 1
+fi
+if [[ ! "$PLUGIN_VERSION" =~ ^[vV]?[0-9]+(\.[0-9]+){0,2}([+-][0-9A-Za-z.-]+)?$ ]]; then
+    echo "错误：插件版本格式不合法：$PLUGIN_VERSION" >&2
+    exit 1
+fi
+case "$RUNTIME_TYPE" in
+    dotnet|javascript|python|frontend) ;;
+    *) echo "错误：不支持的插件运行时：$RUNTIME_TYPE" >&2; exit 1 ;;
+esac
 if [[ ! "$PLUGIN_ID" =~ ^[a-z0-9][a-z0-9._-]{0,127}$ ]]; then
     echo "错误：插件 ID 不符合目录命名规则：$PLUGIN_ID" >&2
     exit 1

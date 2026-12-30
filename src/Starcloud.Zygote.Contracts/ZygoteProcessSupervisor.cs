@@ -243,9 +243,10 @@ public sealed class ZygoteProcessSupervisor
                     Console.Error.WriteLine(
                         $"[ZygoteProcessSupervisor] 输出转发回调失败（后续同类错误不再重复输出）：{ex}");
                 }
-                catch (Exception)
-            {
-                    // 即使诊断输出不可用，也必须继续排空原始子进程管道。
+                catch (Exception diagnosticException) when (
+                    diagnosticException is IOException or ObjectDisposedException)
+                {
+                    Interlocked.Exchange(ref _outputFailureReported, 2);
                 }
             }
         }

@@ -35,6 +35,14 @@ fi
 [[ ! -e "$TMP/bad-dependency/plugin.json" ]] || fail "非法依赖 ID 仍生成了文件"
 pass "生成器拒绝非法依赖 ID"
 
+mkdir -p "$TMP/bad-dependency-range"
+if printf 'valid.plugin\nValid\n1.0.0\n1\nDescription\n1\nPlugin.dll\ny\ndep.plugin\n>=oops\n' |
+    "$GENERATOR" "$TMP/bad-dependency-range" >/dev/null 2>&1; then
+    fail "生成器接受了非法依赖版本范围"
+fi
+[[ ! -e "$TMP/bad-dependency-range/plugin.json" ]] || fail "非法依赖版本范围仍生成了文件"
+pass "生成器拒绝非法依赖版本范围"
+
 mkdir -p "$TMP/project"
 cp "$ROOT/src/Starcloud.Plugin.TestPlugin/plugin.json" "$TMP/project/plugin.json"
 "$DEPLOYER" "$TMP/project" "$TMP/plugins" >/dev/null
@@ -67,5 +75,22 @@ if "$DEPLOYER" "$TMP/project" "$TMP/plugins" --force >/dev/null 2>&1; then
 fi
 [[ ! -e "$TMP/escape/plugin.json" ]] || fail "非法插件 ID 写出了插件根目录"
 pass "部署脚本拒绝路径穿越插件 ID"
+
+# 不允许将插件 ID 对应目录通过符号链接导出插件根目录。
+cp "$ROOT/src/Starcloud.Plugin.TestPlugin/plugin.json" "$TMP/project/plugin.json"
+mkdir -p "$TMP/symlink-root" "$TMP/outside"
+ln -s "$TMP/outside" "$TMP/symlink-root/starcloud.test-plugin"
+if "$DEPLOYER" "$TMP/project" "$TMP/symlink-root" >/dev/null 2>&1; then
+    fail "部署脚本接受了符号链接插件目录"
+fi
+pass "部署脚本拒绝符号链接插件目录"
+
+# API 版本必须与当前运行时支持范围一致。
+jq '.apiVersion = "1.0"' "$TMP/project/plugin.json" > "$TMP/project/invalid.json"
+mv "$TMP/project/invalid.json" "$TMP/project/plugin.json"
+if "$DEPLOYER" "$TMP/project" "$TMP/plugins" --force >/dev/null 2>&1; then
+    fail "部署脚本接受了不支持的 API 版本"
+fi
+pass "部署脚本拒绝不支持的 API 版本"
 
 echo "Manifest 脚本测试全部通过。"
