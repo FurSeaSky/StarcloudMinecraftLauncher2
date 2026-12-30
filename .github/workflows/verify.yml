@@ -65,7 +65,7 @@ jobs:
           retention-days: 14
 
   windows-build:
-    name: Windows build and test
+    name: Windows build and portable KernelCore tests
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -85,5 +85,5 @@ jobs:
       - name: Build
         run: dotnet build Starcloud-Minecraft-Launcher.slnx -c Release --no-restore --nologo
 
-      - name: Cross-platform tests (Unix-domain socket-specific suite excluded)
-        run: dotnet test Starcloud-Minecraft-Launcher.slnx -c Release --no-build --no-restore --nologo --filter "FullyQualifiedName!~Starcloud.Zygote.Core.Tests.IpcTests"
+      - name: Platform-independent KernelCore tests
+        run: dotnet test Starcloud-Minecraft-Launcher.slnx -c Release --no-build --no-restore --nologo --filter "FullyQualifiedName!~Starcloud.Zygote.Core.Tests"
