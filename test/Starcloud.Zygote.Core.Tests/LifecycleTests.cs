@@ -60,6 +60,9 @@ public sealed class LifecycleTests
         var pluginAssembly = Path.Combine(AppContext.BaseDirectory, "Starcloud.Plugin.TestPlugin.dll");
         Assert.True(File.Exists(pluginAssembly), $"test plugin assembly missing: {pluginAssembly}");
         File.Copy(pluginAssembly, Path.Combine(pluginDir, "Starcloud.Plugin.TestPlugin.dll"));
+        var basePluginAssembly = Path.Combine(AppContext.BaseDirectory, "Starcloud.Plugin.BasePlugin.dll");
+        Assert.True(File.Exists(basePluginAssembly), $"base plugin assembly missing: {basePluginAssembly}");
+        File.Copy(basePluginAssembly, Path.Combine(pluginDir, "Starcloud.Plugin.BasePlugin.dll"));
         File.Copy(
             Path.Combine(AppContext.BaseDirectory, "TestPlugin.plugin.json"),
             Path.Combine(pluginDir, "plugin.json"));

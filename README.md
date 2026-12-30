@@ -84,7 +84,7 @@ IPC 传输技术与序列化格式、插件 Manifest 最终 Schema、插件包�
 │   ├── Starcloud.Zygote/              # Zygote 可执行程序：插件发现/校验/依赖解析/生命周期/通信中心
 │   ├── Starcloud.Zygote.Contracts/    # Kernel↔Zygote 版本化进程控制协议（握手、关闭）
 │   ├── Starcloud.Plugin.Abstractions/ # 插件契约：清单、生命周期、服务、事件、IPC
-│   ├── Starcloud.Plugin.BasePlugin/   # 插件基类（生命周期状态与默认日志）
+│   ├── Starcloud.Plugin.BasePlugin/   # 插件基类（生命周期状态与默认日志）\n│   ├── Starcloud.Plugin.TestPlugin/   # 可运行的 C# 示例/回归测试插件
 │   ├── Starcloud.Updater/             # 独立更新器（等待 Kernel 退出后替换文件、失败回滚、重启）
 │   ├── Starcloud.Updater.Contracts/   # 独立更新器进程参数、结果与协议
 │   ├── Starcloud.Plugin.UI.Front/     # 前端 UI 插件骨架（Avalonia 入口，未接入 Zygote）
