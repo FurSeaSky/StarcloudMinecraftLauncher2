@@ -23,12 +23,9 @@ public sealed class IpcSocketServer : IAsyncDisposable
                 $"IPC 端点路径过长（{_endpointPath.Length} 字符，最多 {IpcSocketPath.MaxPathLength}）：{_endpointPath}");
         }
         var directory = Path.GetDirectoryName(_endpointPath);
-        var createdDirectory = false;
         if (!string.IsNullOrWhiteSpace(directory))
         {
-            var directoryExisted = Directory.Exists(directory);
-            Directory.CreateDirectory(directory);
-            createdDirectory = !directoryExisted;
+            IpcPrivateDirectory.Ensure(directory);
         }
 
         if (File.Exists(_endpointPath))
@@ -44,12 +41,6 @@ public sealed class IpcSocketServer : IAsyncDisposable
             if (!OperatingSystem.IsWindows())
             {
                 File.SetUnixFileMode(_endpointPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-                if (createdDirectory && !string.IsNullOrWhiteSpace(directory))
-                {
-                    File.SetUnixFileMode(
-                        directory,
-                        UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-                }
             }
         }
         catch (SocketException ex)
