@@ -260,7 +260,7 @@ public sealed class KernelStartupOptionsTests
         }
         finally
         {
-            Directory.Delete(baseDirectory, recursive: true);
+            Directory.Delete(_root, recursive: true);
         }
     }
 }

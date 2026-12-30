@@ -15,6 +15,7 @@ public sealed class ZygoteProcessSupervisor
     private static readonly TimeSpan BestEffortTimeout = TimeSpan.FromSeconds(5);
 
     private readonly Action<ZygoteProcessOutputLine>? _output;
+    private int _outputFailureReported;
 
     public ZygoteProcessSupervisor(Action<ZygoteProcessOutputLine>? output = null)
     {
@@ -235,14 +236,17 @@ public sealed class ZygoteProcessSupervisor
         catch (Exception ex)
         {
             // 日志接收端故障不能停止排空子进程管道，否则可能反向阻塞 Zygote。
-            try
+            if (Interlocked.Exchange(ref _outputFailureReported, 1) == 0)
             {
-                Console.Error.WriteLine(
-                    $"[ZygoteProcessSupervisor] 输出转发回调失败（stderr={line.IsStandardError}）：{ex}");
-            }
-            catch (Exception)
+                try
+                {
+                    Console.Error.WriteLine(
+                        $"[ZygoteProcessSupervisor] 输出转发回调失败（后续同类错误不再重复输出）：{ex}");
+                }
+                catch (Exception)
             {
-                // 即使诊断输出不可用，也必须继续排空原始子进程管道。
+                    // 即使诊断输出不可用，也必须继续排空原始子进程管道。
+                }
             }
         }
     }
