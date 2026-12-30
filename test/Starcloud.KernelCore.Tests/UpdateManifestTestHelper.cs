@@ -69,11 +69,14 @@ internal static class UpdateManifestTestHelper
     public static string Sha256Hex(byte[] bytes) =>
         Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
 
-    public static string HelperExecutablePath()
-    {
-        var path = Path.Combine(AppContext.BaseDirectory, "Starcloud.KernelCore.Tests.Helper");
-        return File.Exists(path) ? path : path + ".exe";
-    }
+    public static string HelperExecutablePath() =>
+        Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet";
+
+    public static string HelperAssemblyPath() =>
+        Path.Combine(AppContext.BaseDirectory, "Starcloud.KernelCore.Tests.Helper.dll");
+
+    public static string[] HelperArguments(params string[] arguments) =>
+        new[] { HelperAssemblyPath() }.Concat(arguments).ToArray();
 
     public static string UpdaterExecutablePath()
     {
