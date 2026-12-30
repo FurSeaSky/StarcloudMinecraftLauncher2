@@ -1,12 +1,12 @@
 using Starcloud.Plugin.Abstractions.Lifecycle;
-using Starcloud.Plugin.BasePlugin;
+using PluginBase = Starcloud.Plugin.BasePlugin.BasePlugin;
 
 namespace Starcloud.Plugin.TestPlugin;
 
 /// <summary>
 /// 用于验证插件发现、加载、生命周期和通信链路的最小真实插件。
 /// </summary>
-public sealed class TestPlugin : BasePlugin
+public sealed class TestPlugin : PluginBase
 {
     protected override Task OnInitializeAsync(IPluginContext context, CancellationToken cancellationToken)
     {
