@@ -68,6 +68,49 @@ public sealed class SharedMemoryIpcReliabilityTests
     }
 
     [Fact]
+    public async Task CreateServer_RestrictsPermissionsOfExistingDirectory()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var root = ManifestAndDiscoveryTests.CreateTempDir();
+        var ipcDir = Path.Combine(root, "ipc");
+        Directory.CreateDirectory(ipcDir);
+        File.SetUnixFileMode(ipcDir, UnixFileMode.UserRead | UnixFileMode.UserWrite |
+            UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupWrite |
+            UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherWrite |
+            UnixFileMode.OtherExecute);
+
+        await using var server = SharedMemoryIpcConnection.CreateServer(Path.Combine(ipcDir, "channel.smem"));
+
+        Assert.Equal(
+            UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute,
+            File.GetUnixFileMode(ipcDir));
+    }
+
+    [Fact]
+    public void IpcServers_RejectSymlinkedPrivateDirectory()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var root = ManifestAndDiscoveryTests.CreateTempDir();
+        var realDirectory = Path.Combine(root, "real-ipc");
+        Directory.CreateDirectory(realDirectory);
+        var ipcDirectory = Path.Combine(root, "ipc");
+        Directory.CreateSymbolicLink(ipcDirectory, realDirectory);
+
+        Assert.Throws<UnauthorizedAccessException>(() =>
+            SharedMemoryIpcConnection.CreateServer(Path.Combine(ipcDirectory, "channel.smem")));
+        Assert.Throws<UnauthorizedAccessException>(() =>
+            new IpcSocketServer(Path.Combine(ipcDirectory, "plugin.sock")));
+    }
+
+    [Fact]
     public async Task ConnectAsync_TimesOutWhenHeaderIsNotInitialized()
     {
         var path = CreateChannelPath();
