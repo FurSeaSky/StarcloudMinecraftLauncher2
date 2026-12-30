@@ -2,43 +2,66 @@
 
 ## Continuous integration
 
-Pushes and pull requests targeting `master` or `feat/zygote` run `.github/workflows/verify.yml`.
+Pushes and pull requests targeting `master` or `feat/zygote` run
+`.github/workflows/verify.yml`.
 
-- Linux: formatting check, Release build, all .NET tests, plugin manifest/deployment script tests, and the KernelEntry process-level verification script.
-- Windows: Release build and the platform-independent KernelCore test subset. The Zygote IPC suite currently uses Unix-domain sockets and is exercised on Linux.
+The shared verification job runs on all supported CI operating systems:
 
-The Linux suite includes:
-- unit tests for manifest validation, dependency resolution, lifecycle, IPC framing, and reliability;
+| Runner | Shared checks |
+| --- | --- |
+| `ubuntu-latest` | Restore, Release build, complete .NET unit/integration suite |
+| `windows-latest` | Restore, Release build, complete .NET unit/integration suite |
+| `macos-latest` | Restore, Release build, complete .NET unit/integration suite |
+
+The .NET test suite is not filtered by operating system. A test that needs to
+exercise a specific platform must inject an explicit platform context or use a
+platform contract fixture; it must not infer its expected result from the host
+running the test. Platform-specific implementation tests are allowed only for
+genuine operating-system capabilities, while shared behavior remains covered
+by the same contracts on every runner.
+
+Linux additionally runs the existing shell-based integration gates:
+
+- plugin Manifest generation and deployment script tests;
 - publish/deploy integration coverage for the concrete TestPlugin;
-- socket-level plugin IPC coverage for authentication, service invocation, and shutdown;
-- process-level KernelEntry startup/exit-code gates.
+- KernelEntry process-level startup and exit-code gates.
+
+These shell/process gates are explicitly Linux-specific today. They are
+additional coverage, not a reason to exclude shared .NET tests from Windows or
+macOS. The Linux verification script currently relies on GNU `timeout` and
+Unix process behavior; it must be ported to a cross-platform process test
+harness before being treated as a shared cross-platform gate.
 
 ## Release packaging
 
-Create and push a version tag to publish a release:
+A `v*` tag starts release verification on Linux, Windows, and macOS. Packaging
+starts only after all three verification jobs pass.
 
-```bash
-git tag v1.2.3
-git push origin v1.2.3
-```
+| RID | Runner | Package |
+| --- | --- | --- |
+| `linux-x64` | `ubuntu-latest` | `.tar.gz` |
+| `win-x64` | `windows-latest` | `.zip` |
+| `osx-arm64` | `macos-latest` | `.tar.gz` |
 
-The release workflow first runs the complete Linux verification suite. Only after it passes does it publish self-contained application packages for:
+Each archive has a corresponding SHA-256 checksum file. The workflow then
+creates a GitHub Release, generates release notes, and uploads all platform
+packages and checksums.
 
-| RID | Package |
-| --- | --- |
-| `linux-x64` | `.tar.gz` |
-| `win-x64` | `.zip` |
+The macOS job and package target establish CI/build coverage for Apple Silicon;
+they do not by themselves establish a signed, notarized end-user distribution.
+Developer ID signing, Hardened Runtime, notarization, stapling, and a real
+macOS launch/update smoke test remain separate release-readiness work.
 
-Each archive has a corresponding SHA-256 checksum file. The workflow then creates a GitHub Release for the tag, generates release notes, and uploads all platform packages and checksums.
-
-Pull requests and ordinary branch pushes never create a GitHub Release. A failed verification or package job prevents publication.
+Pull requests and ordinary branch pushes never create a GitHub Release. A
+failed verification or package job prevents publication.
 
 ## Local verification
 
-On Linux with .NET 10 and `jq` installed:
+On Linux with .NET 10, Bash, GNU coreutils `timeout`, and `jq` installed:
 
 ```bash
 bash scripts/verify.sh
 ```
 
-The publish integration test also invokes `dotnet publish` for TestPlugin and loads the resulting output through Zygote.
+The publish integration test also invokes `dotnet publish` for TestPlugin and
+loads the resulting output through Zygote.
