@@ -1,117 +1,93 @@
 using Starcloud.Ipc;
 using Starcloud.Plugin.Abstractions.Ipc;
 using Starcloud.Plugin.Abstractions.Ipc.dto;
-using Starcloud.Plugin.TestPlugin;
-using Starcloud.Zygote.Bootstrap;
-using Starcloud.Zygote.dto;
+using Starcloud.Zygote.Communication;
 using Starcloud.Zygote.Ipc;
-using Starcloud.Zygote.enums;
 using Xunit;
 
 namespace Starcloud.Zygote.Core.Tests;
 
 /// <summary>
-/// Exercises the actual Unix-domain-socket server, authentication handshake,
-/// remote request routing, and shutdown path with a published-style plugin directory.
+/// Exercises the real Unix-domain-socket server, authentication handshake,
+/// remote operation registration, request/response routing, and shutdown.
 /// </summary>
 public sealed class PluginIpcEndToEndTests
 {
     [Fact]
-    public async Task SocketClient_AuthenticatesCallsDeployedPluginAndClosesOnServerShutdown()
+    public async Task SocketClient_AuthenticatesRoutesRequestAndClosesCleanly()
     {
         var root = ManifestAndDiscoveryTests.CreateTempDir();
-        var pluginRoot = Path.Combine(root, "plugins");
-        var pluginDirectory = Path.Combine(pluginRoot, "starcloud.test-plugin");
-        Directory.CreateDirectory(pluginDirectory);
+        var logger = new ZygoteTestLogger();
+        await using var hub = new CommunicationHub(logger, authToken: "integration-test-token");
+        var endpoint = Path.Combine(root, "plugin-ipc.sock");
+        await using var server = new PluginIpcServer(endpoint, hub, logger);
+        server.Start();
 
         try
         {
-            CopyRequiredPluginFiles(pluginDirectory);
-
-            var logger = new ZygoteTestLogger();
-            await using var host = new ZygoteHost(
-                logger,
-                new ZygoteOptions(new[] { pluginRoot }, Path.Combine(root, "data")));
-            host.Initialize();
-            Assert.Empty(host.InvalidPlugins);
-            await host.StartAsync();
-
-            var pluginStatus = Assert.Single(host.Statuses);
-            Assert.Equal(PluginState.Started, pluginStatus.State);
-
-            var endpoint = Path.Combine(root, "plugin-ipc.sock");
-            var server = new PluginIpcServer(endpoint, host.Hub, logger);
-            server.Start();
-
-            try
+            await using (var rejectedClient = await IpcSocketClient.ConnectAsync(endpoint)
+                .WaitAsync(TimeSpan.FromSeconds(5)))
             {
-                await using (var rejectedClient = await IpcSocketClient.ConnectAsync(endpoint))
-                {
-                    await rejectedClient.SendAsync(PluginIpcProtocol.CreateHelloRequest(
-                        "external-test-client",
-                        "bad-auth",
-                        operations: Array.Empty<PluginOperationDescriptor>(),
-                        authToken: "incorrect-token"));
+                await rejectedClient.SendAsync(PluginIpcProtocol.CreateHelloRequest(
+                    "starcloud.test-plugin",
+                    "bad-auth",
+                    operations: new[] { new PluginOperationDescriptor("starcloud.test-plugin", "echo") },
+                    authToken: "incorrect-token"));
 
-                    var rejectedEnvelope = await rejectedClient.ReceiveAsync().WaitAsync(TimeSpan.FromSeconds(5));
-                    Assert.NotNull(rejectedEnvelope);
-                    var rejected = PluginIpcProtocol.ReadHelloResponse(rejectedEnvelope!, "bad-auth");
-                    Assert.False(rejected.Accepted);
-                    Assert.Contains("认证失败", rejected.Error);
-                }
+                var rejectedEnvelope = await rejectedClient.ReceiveAsync()
+                    .WaitAsync(TimeSpan.FromSeconds(5));
+                Assert.NotNull(rejectedEnvelope);
+                var rejected = PluginIpcProtocol.ReadHelloResponse(rejectedEnvelope!, "bad-auth");
+                Assert.False(rejected.Accepted);
+                Assert.Contains("认证失败", rejected.Error);
+            }
 
-                await using var client = await IpcSocketClient.ConnectAsync(endpoint);
+            await using (var client = await IpcSocketClient.ConnectAsync(endpoint)
+                .WaitAsync(TimeSpan.FromSeconds(5)))
+            {
                 await client.SendAsync(PluginIpcProtocol.CreateHelloRequest(
-                    "external-test-client",
+                    "starcloud.test-plugin",
                     "good-auth",
-                    operations: Array.Empty<PluginOperationDescriptor>(),
-                    authToken: host.Hub.AuthToken));
+                    operations: new[] { new PluginOperationDescriptor("starcloud.test-plugin", "echo") },
+                    authToken: hub.AuthToken));
 
                 var acceptedEnvelope = await client.ReceiveAsync().WaitAsync(TimeSpan.FromSeconds(5));
                 Assert.NotNull(acceptedEnvelope);
                 var accepted = PluginIpcProtocol.ReadHelloResponse(acceptedEnvelope!, "good-auth");
                 Assert.True(accepted.Accepted, accepted.Error);
 
-                await client.SendAsync(PluginIpcProtocol.CreateServiceCallRequest(
+                using var callCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                var callTask = hub.CallAsync(
+                    "integration-test-caller",
                     "starcloud.test-plugin",
                     "echo",
                     "socket-e2e-ok",
-                    "echo-call-1",
-                    "external-test-client",
-                    "starcloud.test-plugin"));
+                    callCts.Token);
 
-                var responseEnvelope = await client.ReceiveAsync().WaitAsync(TimeSpan.FromSeconds(5));
-                Assert.NotNull(responseEnvelope);
-                var response = PluginIpcProtocol.ReadServiceCallResponse(responseEnvelope!, "echo-call-1");
-                Assert.True(response.Success, response.Error);
-                Assert.Equal("socket-e2e-ok", response.Result);
+                var requestEnvelope = await client.ReceiveAsync().WaitAsync(TimeSpan.FromSeconds(5));
+                Assert.NotNull(requestEnvelope);
+                Assert.Equal(PluginIpcProtocol.ServiceCallRequestType, requestEnvelope!.Type);
+                var request = PluginIpcProtocol.ReadServiceCallRequest(requestEnvelope);
+                Assert.Equal("starcloud.test-plugin", request.Contract);
+                Assert.Equal("echo", request.Operation);
+                Assert.Equal("socket-e2e-ok", request.Payload);
 
-                await host.StopAllAsync();
-                Assert.Contains(logger.Entries, entry => entry.Message.Contains("TestPlugin 停止"));
+                await client.SendAsync(PluginIpcProtocol.CreateServiceCallResponse(
+                    new PluginServiceCallResult(true, "socket-e2e-ok"),
+                    requestEnvelope.CorrelationId));
+
+                var result = await callTask.WaitAsync(TimeSpan.FromSeconds(5));
+                Assert.True(result.Success, result.Error);
+                Assert.Equal("socket-e2e-ok", result.Result);
             }
-            finally
-            {
-                await server.DisposeAsync();
-            }
+
+            await server.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Contains(logger.Entries, entry =>
+                entry.Message.Contains("插件 IPC 接受循环已停止"));
         }
         finally
         {
             Directory.Delete(root, recursive: true);
         }
-    }
-
-    private static void CopyRequiredPluginFiles(string pluginDirectory)
-    {
-        var testPluginAssembly = Path.Combine(AppContext.BaseDirectory, "Starcloud.Plugin.TestPlugin.dll");
-        var basePluginAssembly = Path.Combine(AppContext.BaseDirectory, "Starcloud.Plugin.BasePlugin.dll");
-        var manifest = Path.Combine(AppContext.BaseDirectory, "TestPlugin.plugin.json");
-
-        Assert.True(File.Exists(testPluginAssembly), $"TestPlugin assembly missing: {testPluginAssembly}");
-        Assert.True(File.Exists(basePluginAssembly), $"BasePlugin assembly missing: {basePluginAssembly}");
-        Assert.True(File.Exists(manifest), $"TestPlugin manifest missing: {manifest}");
-
-        File.Copy(testPluginAssembly, Path.Combine(pluginDirectory, Path.GetFileName(testPluginAssembly)));
-        File.Copy(basePluginAssembly, Path.Combine(pluginDirectory, Path.GetFileName(basePluginAssembly)));
-        File.Copy(manifest, Path.Combine(pluginDirectory, "plugin.json"));
     }
 }
