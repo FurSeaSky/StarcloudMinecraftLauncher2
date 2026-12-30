@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Starcloud.Plugin.Abstractions.Manifest;
 using Starcloud.Plugin.BasePlugin;
 using Starcloud.Plugin.TestPlugin;
