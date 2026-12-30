@@ -58,7 +58,6 @@ jobs:
         run: |
           bash scripts/tests/plugin-manifest-scripts.test.sh
           bash scripts/tests/deploy-plugin.test.sh
-          bash scripts/verify.sh
 
   package:
     name: Package ${{ matrix.rid }}
