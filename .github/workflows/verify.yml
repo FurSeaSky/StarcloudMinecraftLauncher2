@@ -1,0 +1,35 @@
+name: Verify
+
+on:
+  push:
+    branches:
+      - master
+      - feat/zygote
+  pull_request:
+    branches:
+      - master
+      - feat/zygote
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install script dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y jq
+
+      - name: Verify build, tests, publish and deployment
+        run: bash scripts/verify.sh
