@@ -20,17 +20,22 @@ running the test. Platform-specific implementation tests are allowed only for
 genuine operating-system capabilities, while shared behavior remains covered
 by the same contracts on every runner.
 
-Linux additionally runs the existing shell-based integration gates:
+Every runner also executes the same KernelEntry process integration
+contracts through `.NET ProcessStartInfo`. The tests launch the real
+KernelEntry assembly and a helper Zygote, then verify normal exit, unexpected
+exit, launch failure, and mandatory-update blocking. The helper mode is
+selected through an environment variable; no shell wrapper or OS-specific
+executable name is involved.
 
-- plugin Manifest generation and deployment script tests;
-- publish/deploy integration coverage for the concrete TestPlugin;
-- KernelEntry process-level startup and exit-code gates.
+Each runner additionally performs a self-contained publish smoke test for its
+native RID and verifies that the publish output contains the KernelEntry
+assembly, Zygote assembly, and native apphost.
 
-These shell/process gates are explicitly Linux-specific today. They are
-additional coverage, not a reason to exclude shared .NET tests from Windows or
-macOS. The Linux verification script currently relies on GNU `timeout` and
-Unix process behavior; it must be ported to a cross-platform process test
-harness before being treated as a shared cross-platform gate.
+Linux additionally runs the existing shell-based plugin Manifest generation
+and deployment script tests. These remain supplementary checks for the
+deployment scripts themselves, not substitutes for the shared .NET contracts.
+The local `scripts/verify.sh` remains a Linux maintenance script and no
+longer owns KernelEntry process lifecycle coverage.
 
 ## Release packaging
 
