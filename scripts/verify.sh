@@ -16,6 +16,10 @@ echo "== 2. 单元测试 =="
 dotnet test Starcloud-Minecraft-Launcher.slnx -c Debug --no-build --nologo
 pass "dotnet test 全部通过"
 
+echo "== 2.1 插件 Manifest 生成与部署脚本测试 =="
+bash scripts/tests/plugin-manifest-scripts.test.sh
+pass "插件 Manifest 脚本测试完成"
+
 echo "== 3. Issue #11：用户级 IDE 配置未跟踪且被忽略 =="
 if git ls-files -- '*.user' '*.DotSettings.user' '*.suo' '.vs/*' | grep -q .; then
   fail "仍有跟踪的用户级 IDE 配置文件"
@@ -45,7 +49,6 @@ KERNEL_DLL="$ROOT/src/Starcloud.KernelEntry/bin/Debug/net10.0/Starcloud.KernelEn
 [ -f "$KERNEL_DLL" ] || fail "找不到 $KERNEL_DLL"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-
 HELPER="$ROOT/test/Starcloud.KernelCore.Tests.Helper/bin/Debug/net10.0/Starcloud.KernelCore.Tests.Helper"
 [ -f "$HELPER" ] || fail "找不到 helper：$HELPER"
 printf '#!/bin/sh\nexec "%s" exits-after-ready "$@"\n' "$HELPER" > "$TMP/zygote-ok.sh"
@@ -96,7 +99,6 @@ cat > "$TMP/d-data/update/pending-mandatory.json" <<'JSON'
   "RecordedAt": "2026-01-01T00:00:00+00:00"
 }
 JSON
-# 用不可达代理避免依赖真实外网时延，保证离线检查失败路径可复现。
 HTTPS_PROXY=http://127.0.0.1:1 HTTP_PROXY=http://127.0.0.1:1 \
   run_kernel d --data-root "$TMP/d-data" --zygote "$TMP/zygote-ok.sh"
 [ "$CODE" -eq 20 ] || fail "期望退出码 20，实际 $CODE"
