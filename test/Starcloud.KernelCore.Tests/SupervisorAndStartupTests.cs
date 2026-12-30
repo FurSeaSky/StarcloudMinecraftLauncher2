@@ -19,7 +19,7 @@ public sealed class ZygoteProcessSupervisorTests
     {
         var supervisor = new ZygoteProcessSupervisor();
         var result = await supervisor.StartAsync(
-            new ZygoteStartOptions("/nonexistent/starcloud-zygote", Array.Empty<string>()));
+            new ZygoteStartOptions(Path.Combine(Path.GetTempPath(), "starcloud-missing-zygote-" + Guid.NewGuid().ToString("N")), Array.Empty<string>()));
 
         Assert.Equal(ZygoteLaunchStatus.LaunchFailed, result.Status);
         Assert.Null(result.Handle);
@@ -41,7 +41,7 @@ public sealed class ZygoteProcessSupervisorTests
         var supervisor = new ZygoteProcessSupervisor();
         var result = await supervisor.StartAsync(new ZygoteStartOptions(
             HelperExecutablePath(),
-            new[] { "exit-before-ready" },
+            HelperArguments("exit-before-ready"),
             StartupTimeout: TimeSpan.FromSeconds(5)));
 
         Assert.Equal(ZygoteLaunchStatus.ExitedBeforeReady, result.Status);
@@ -62,7 +62,7 @@ public sealed class ZygoteProcessSupervisorTests
 
         var result = await supervisor.StartAsync(new ZygoteStartOptions(
             HelperExecutablePath(),
-            new[] { "callback-throws" },
+            HelperArguments("callback-throws"),
             StartupTimeout: TimeSpan.FromSeconds(10)));
 
         Assert.Equal(ZygoteLaunchStatus.ExitedBeforeReady, result.Status);
@@ -85,7 +85,7 @@ public sealed class ZygoteProcessSupervisorTests
         });
         var result = await supervisor.StartAsync(new ZygoteStartOptions(
             HelperExecutablePath(),
-            new[] { "exit-before-ready" },
+            HelperArguments("exit-before-ready"),
             StartupTimeout: TimeSpan.FromSeconds(5)));
 
         Assert.Equal(ZygoteLaunchStatus.ExitedBeforeReady, result.Status);
@@ -102,7 +102,7 @@ public sealed class ZygoteProcessSupervisorTests
         var supervisor = new ZygoteProcessSupervisor();
         var result = await supervisor.StartAsync(new ZygoteStartOptions(
             HelperExecutablePath(),
-            new[] { "never-ready" },
+            HelperArguments("never-ready"),
             StartupTimeout: TimeSpan.FromMilliseconds(300)));
 
         Assert.Equal(ZygoteLaunchStatus.StartupTimedOut, result.Status);
@@ -115,7 +115,7 @@ public sealed class ZygoteProcessSupervisorTests
         var supervisor = new ZygoteProcessSupervisor();
         var result = await supervisor.StartAsync(new ZygoteStartOptions(
             HelperExecutablePath(),
-            new[] { "crash-after-ready" },
+            HelperArguments("crash-after-ready"),
             StartupTimeout: TimeSpan.FromSeconds(5)));
 
         Assert.Equal(ZygoteLaunchStatus.Running, result.Status);
@@ -131,7 +131,7 @@ public sealed class ZygoteProcessSupervisorTests
         var supervisor = new ZygoteProcessSupervisor();
         var result = await supervisor.StartAsync(new ZygoteStartOptions(
             HelperExecutablePath(),
-            new[] { "bad-handshake" },
+            HelperArguments("bad-handshake"),
             StartupTimeout: TimeSpan.FromSeconds(5)));
 
         Assert.Equal(ZygoteLaunchStatus.HandshakeFailed, result.Status);
@@ -149,7 +149,7 @@ public sealed class ZygoteProcessSupervisorTests
             supervisor.StartAsync(
                 new ZygoteStartOptions(
                     HelperExecutablePath(),
-                    new[] { "never-ready" },
+                    HelperArguments("never-ready"),
                     StartupTimeout: TimeSpan.FromSeconds(30)),
                 cts.Token));
     }
@@ -324,7 +324,7 @@ public sealed class KernelLauncherOutcomeTests
     public async Task RunAsync_ReportsZygoteLaunchFailureAndTimeout()
     {
         await using var context = new LauncherTestContext();
-        var missing = context.CreateLauncherWithExecutable("/nonexistent/starcloud-zygote");
+        var missing = context.CreateLauncherWithExecutable(Path.Combine(Path.GetTempPath(), "starcloud-missing-zygote-" + Guid.NewGuid().ToString("N")));
         Assert.Equal(KernelRunOutcome.ZygoteLaunchFailed, (await missing.RunAsync()).Outcome);
 
         var timeout = context.CreateLauncher("never-ready", TimeSpan.FromMilliseconds(300));
@@ -344,7 +344,7 @@ public sealed class KernelLauncherOutcomeTests
         }
 
         public KernelLauncher CreateLauncher(string helperMode, TimeSpan? startupTimeout = null) =>
-            CreateLauncherCore(HelperExecutablePath(), new[] { helperMode }, startupTimeout);
+            CreateLauncherCore(HelperExecutablePath(), HelperArguments(helperMode), startupTimeout);
 
         public KernelLauncher CreateLauncherWithExecutable(string executable, TimeSpan? startupTimeout = null) =>
             CreateLauncherCore(executable, Array.Empty<string>(), startupTimeout);
