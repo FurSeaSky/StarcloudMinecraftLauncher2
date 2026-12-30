@@ -1,7 +1,9 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Starcloud.Ipc/Starcloud.Ipc.csproj" />
     <Project Path="src/Starcloud.KernelCore/Starcloud.KernelCore.csproj" />
     <Project Path="src/Starcloud.KernelEntry/Starcloud.KernelEntry.csproj" />
+    <Project Path="src/Starcloud.Plugin.Abstractions/Starcloud.Plugin.Abstractions.csproj" />
     <Project Path="src/Starcloud.Plugin.BasePlugin/Starcloud.Plugin.BasePlugin.csproj" />
     <Project Path="src/Starcloud.Plugin.UI.Front/Starcloud.Plugin.UI.Front.csproj" />
     <Project Path="src/Starcloud.Updater/Starcloud.Updater.csproj" />
@@ -15,5 +17,6 @@
   </Folder>
   <Folder Name="/test/">
     <Project Path="test/Starcloud.KernelCore.Tests/Starcloud.KernelCore.Tests.csproj" />
+    <Project Path="test/Starcloud.Zygote.Core.Tests/Starcloud.Zygote.Core.Tests.csproj" />
   </Folder>
 </Solution>

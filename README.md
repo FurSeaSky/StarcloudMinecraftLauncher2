@@ -75,22 +75,27 @@ IPC 传输技术与序列化格式、插件 Manifest 最终 Schema、插件包�
 │   └── decisions/
 │       ├── README.md
 │       ├── 0001-process-boundaries.md
-│       └── 0002-kernel-update-gate.md
+│       ├── 0002-kernel-update-gate.md
+│       └── 0003-ipc-socket-transport.md
 ├── src/
 │   ├── Starcloud.KernelCore/          # 逻辑 Kernel：更新检查门禁、Zygote 进程启动监督、恢复
 │   ├── Starcloud.KernelEntry/         # Kernel 可执行入口（当前启动入口）
-│   ├── Starcloud.Zygote/              # Zygote 可执行程序（当前仅实现进程就绪握手，插件系统未实现）
-│   ├── Starcloud.Zygote.Contracts/    # Kernel↔Zygote 版本化进程协议
+│   ├── Starcloud.Ipc/                 # Unix Domain Socket + 长度前缀 JSON IPC 传输层
+│   ├── Starcloud.Zygote/              # Zygote 可执行程序：插件发现/校验/依赖解析/生命周期/通信中心
+│   ├── Starcloud.Zygote.Contracts/    # Kernel↔Zygote 版本化进程控制协议（握手、关闭）
+│   ├── Starcloud.Plugin.Abstractions/ # 插件契约：清单、生命周期、服务、事件、IPC
+│   ├── Starcloud.Plugin.BasePlugin/   # 插件基类（生命周期状态与默认日志）
 │   ├── Starcloud.Updater/             # 独立更新器（等待 Kernel 退出后替换文件、失败回滚、重启）
 │   ├── Starcloud.Updater.Contracts/   # 独立更新器进程参数、结果与协议
-│   ├── Starcloud.Plugin.BasePlugin/   # 占位工程，插件基础契约未实现
 │   ├── Starcloud.Plugin.UI.Front/     # 前端 UI 插件骨架（Avalonia 入口，未接入 Zygote）
 │   └── depends/
 │       ├── Starcloud.Dialog/          # Avalonia 对话框工具
 │       └── Starcloud.Logger/          # 控制台/文件日志
 ├── test/
 │   ├── Starcloud.KernelCore.Tests/    # Kernel 更新门禁、进程监督、更新器与架构边界测试
-│   └── Starcloud.KernelCore.Tests.Helper/ # 测试用模拟 Zygote 进程
+│   ├── Starcloud.KernelCore.Tests.Helper/ # 测试用模拟 Zygote 进程（socket 控制协议）
+│   ├── Starcloud.Zygote.Core.Tests/   # Zygote 插件系统、Ipc 传输与协议测试
+│   └── Starcloud.Zygote.Core.Tests.HelperPlugin/ # 测试用 C# 插件
 ├── Starcloud-Minecraft-Launcher.slnx
 ├── Directory.Packages.props
 └── global.json
@@ -100,7 +105,7 @@ IPC 传输技术与序列化格式、插件 Manifest 最终 Schema、插件包�
 
 - 解决方案当前只登记上述工程。仓库中仍残留若干未登记、未参与构建的历史目录（例如 `src/Starcloud.Kernel/` 与部分旧 `test/` 目录），它们不是当前解决方案的一部分，也不应作为实现依据。
 - `Starcloud.KernelCore` 不直接引用 `Starcloud.Zygote` 实现工程，跨进程契约通过 `Starcloud.Zygote.Contracts` / `Starcloud.Updater.Contracts` 传递；详见 ADR-0001。
-- Kernel 更新检查、强制门禁与独立更新器事务的当前实现边界见 ADR-0002；尚未实现的 TBD 内容（离线缓存策略、完整监督重启、插件系统等）不在本文档中描述为已完成。
+- Kernel 更新检查、强制门禁与独立更新器事务的当前实现边界见 ADR-0002；Kernel↔Zygote 与插件 IPC 的传输与协议决策见 ADR-0003（Unix Domain Socket + 长度前缀 JSON 帧）。尚未实现的 TBD 内容（离线缓存策略、完整监督重启、JS/Python Runtime、前端接入等）不在本文档中描述为已完成。
 
 目录和工程会随着重构推进而变化。新增工程前先判断它属于监督层、插件管理核心、公共契约、Runtime、前端插件还是 Host，避免仅按技术类型堆叠项目。
 
@@ -112,7 +117,7 @@ IPC 传输技术与序列化格式、插件 Manifest 最终 Schema、插件包�
 - **SDK**：由根目录 `global.json` 指定 .NET SDK 10.0.100，并允许向更高主版本滚动（`latestMajor`）。
 - **依赖版本管理**：根目录 `Directory.Packages.props` 集中管理包版本（Central Package Management）。
 - **UI 相关**：`Starcloud.KernelEntry`、`Starcloud.Plugin.UI.Front`、`depends/Starcloud.Dialog` 当前引用 Avalonia 12.1.6。
-- **测试**：`test/Starcloud.KernelCore.Tests` 使用 xunit 2.9.2 与 Microsoft.NET.Test.Sdk 17.11.1。
+- **测试**：`test/Starcloud.KernelCore.Tests` 与 `test/Starcloud.Zygote.Core.Tests` 使用 xunit 2.9.2 与 Microsoft.NET.Test.Sdk 17.11.1。
 
 `Directory.Packages.props` 中仍保留部分尚未接入当前工程的包版本声明，实际使用情况以各 `.csproj` 为准。依赖版本以项目文件为准；不要仅为追新而无理由升级核心依赖。
 
@@ -155,7 +160,7 @@ dotnet src/Starcloud.KernelEntry/bin/Debug/net10.0/Starcloud.KernelEntry.dll \
   --zygote src/Starcloud.Zygote/bin/Debug/net10.0/Starcloud.Zygote
 ```
 
-当前 Kernel 会先执行更新检查与门禁判断，满足条件后启动 `--zygote` 指定的 `Starcloud.Zygote` 可执行程序并等待其就绪握手；Zygote 当前仅实现握手，插件系统尚未实现。启动参数与环境变量（`--data-root`、`--channel`、`--zygote`、`--updater`、`STARCLOUD_DATA_ROOT`、`STARCLOUD_ZYGOTE_PATH`、`STARCLOUD_UPDATER_PATH`）见 `Starcloud.KernelCore/Update/KernelStartupOptions.cs`。
+当前 Kernel 会先执行更新检查与门禁判断，满足条件后启动 `--zygote` 指定的 `Starcloud.Zygote` 可执行程序，并通过 Unix Domain Socket 完成 `kernel.hello`/`zygote.ready` 握手；Zygote 随即扫描 `<data-root>/plugins` 下各插件目录的 `plugin.json`，校验 Manifest、解析依赖并启动 C# 插件，同时监听插件 IPC 端点（默认 `<data-root>/ipc/plugin-ipc.sock`（路径超过平台长度上限时回退临时目录，可通过 `--plugin-ipc-endpoint` 覆盖）；环境变量 `STARCLOUD_PLUGIN_IPC_ENDPOINT`、`STARCLOUD_PLUGIN_IPC_TOKEN`、`STARCLOUD_PLUGIN_IPC_TRANSPORT` 分别暴露插件端点、认证令牌和传输方式）。插件握手携带认证令牌，支持 socket 或共享内存高性能通道、断线重连以及幂等操作在重连后的未完成请求重试。C# 插件通过 `Starcloud.Plugin.BasePlugin` 继承并实现 `OnInitializeAsync`/`OnStartAsync`/`OnStopAsync`，插件间的服务调用与事件经由 Zygote 通信中心路由；Zygote 日志写入 `<data-root>/logs/yyyy-MM-dd.log` 并输出到控制台。启动参数与环境变量（`--data-root`、`--channel`、`--zygote`、`--updater`、`STARCLOUD_DATA_ROOT`、`STARCLOUD_ZYGOTE_PATH`、`STARCLOUD_UPDATER_PATH`）见 `Starcloud.KernelCore/Update/KernelStartupOptions.cs`。
 
 前端插件骨架可通过以下工程单独构建/查看（尚未接入 Zygote）：
 
@@ -182,6 +187,7 @@ dotnet build src/Starcloud.Plugin.UI.Front/Starcloud.Plugin.UI.Front.csproj
 - [架构决策记录（ADR）](docs/decisions/README.md)：重要架构决策的记录方式与模板。
   - [ADR-0001: Kernel 与 Zygote 的进程边界与启动契约](docs/decisions/0001-process-boundaries.md)
   - [ADR-0002: Kernel 更新检查门禁与独立更新器事务](docs/decisions/0002-kernel-update-gate.md)
+  - [ADR-0003: 使用 Unix Domain Socket 承载 Kernel↔Zygote 与插件 IPC](docs/decisions/0003-ipc-socket-transport.md)
 
 ## 开发原则
 

@@ -2,6 +2,7 @@ using Starcloud.KernelCore.Bootstrap;
 using Starcloud.KernelCore.dto;
 using Starcloud.KernelCore.Update.enums;
 using Starcloud.Zygote.Contracts;
+using Starcloud.Zygote.Contracts.consts;
 using Starcloud.Zygote.Contracts.dto;
 using Starcloud.Zygote.Contracts.enums;
 
@@ -152,6 +153,10 @@ public sealed class KernelLauncher
             case ZygoteLaunchStatus.ExitedBeforeReady:
                 _log?.Invoke($"Zygote 在就绪前退出：{launch.Error}");
                 return new KernelLaunchResult(KernelRunOutcome.ZygoteExitedUnexpectedly, launch.Error);
+
+            case ZygoteLaunchStatus.HandshakeFailed:
+                _log?.Invoke($"Zygote IPC 握手失败：{launch.Error}");
+                return new KernelLaunchResult(KernelRunOutcome.ZygoteLaunchFailed, launch.Error);
         }
 
         var handle = launch.Handle!;

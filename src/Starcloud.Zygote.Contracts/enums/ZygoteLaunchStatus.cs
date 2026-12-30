@@ -6,4 +6,5 @@ public enum ZygoteLaunchStatus
     LaunchFailed,
     StartupTimedOut,
     ExitedBeforeReady,
+    HandshakeFailed,
 }

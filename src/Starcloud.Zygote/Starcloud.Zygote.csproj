@@ -8,6 +8,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Starcloud.Zygote.Contracts\Starcloud.Zygote.Contracts.csproj" />
+    <ProjectReference Include="..\Starcloud.Plugin.Abstractions\Starcloud.Plugin.Abstractions.csproj" />
+    <ProjectReference Include="..\depends\Starcloud.Logger\Starcloud.Logger.csproj" />
   </ItemGroup>
 
 </Project>

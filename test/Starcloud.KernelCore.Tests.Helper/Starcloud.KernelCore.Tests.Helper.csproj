@@ -6,5 +6,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Starcloud.Ipc/Starcloud.Ipc.csproj" />
+    <ProjectReference Include="../../src/Starcloud.Zygote.Contracts/Starcloud.Zygote.Contracts.csproj" />
+  </ItemGroup>
 
 </Project>
