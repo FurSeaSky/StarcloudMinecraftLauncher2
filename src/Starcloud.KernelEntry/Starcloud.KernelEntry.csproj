@@ -5,6 +5,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <ZygoteOutputDirectory Condition="'$(RuntimeIdentifier)' == ''">$(MSBuildThisFileDirectory)../Starcloud.Zygote/bin/$(Configuration)/$(TargetFramework)</ZygoteOutputDirectory>
+    <ZygoteOutputDirectory Condition="'$(RuntimeIdentifier)' != ''">$(MSBuildThisFileDirectory)../Starcloud.Zygote/bin/$(Configuration)/$(TargetFramework)/$(RuntimeIdentifier)</ZygoteOutputDirectory>
   </PropertyGroup>
 
   <ItemGroup>
@@ -20,17 +22,20 @@
 
   <Target Name="CopyZygoteOutput" AfterTargets="Build">
     <ItemGroup>
-      <ZygoteOutputFiles Include="$(MSBuildThisFileDirectory)../Starcloud.Zygote/bin/$(Configuration)/$(TargetFramework)/**/*" />
+      <ZygoteOutputFiles Include="$(ZygoteOutputDirectory)/**/*" />
     </ItemGroup>
     <Copy SourceFiles="@(ZygoteOutputFiles)"
           DestinationFiles="@(ZygoteOutputFiles->'$(OutputPath)%(RecursiveDir)%(Filename)%(Extension)')"
-          SkipUnchangedFiles="true" />
+          SkipUnchangedFiles="true"
+          Condition="'@(ZygoteOutputFiles)' != ''" />
   </Target>
 
   <Target Name="CopyZygoteOutputOnPublish" AfterTargets="Publish">
     <ItemGroup>
-      <ZygotePublishFiles Include="$(MSBuildThisFileDirectory)../Starcloud.Zygote/bin/$(Configuration)/$(TargetFramework)/**/*" />
+      <ZygotePublishFiles Include="$(ZygoteOutputDirectory)/**/*" />
     </ItemGroup>
+    <Error Condition="'@(ZygotePublishFiles)' == ''"
+           Text="Zygote output was not found at $(ZygoteOutputDirectory). Ensure the Zygote project is built for the same Configuration and RuntimeIdentifier." />
     <Copy SourceFiles="@(ZygotePublishFiles)"
           DestinationFiles="@(ZygotePublishFiles->'$(PublishDir)%(RecursiveDir)%(Filename)%(Extension)')"
           SkipUnchangedFiles="true" />
