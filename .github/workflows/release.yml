@@ -14,28 +14,51 @@ concurrency:
 
 jobs:
   verify:
-    name: Full Linux verification
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
+    name: Release verification (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            name: Linux
+          - os: windows-latest
+            name: Windows
+          - os: macos-latest
+            name: macOS
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
           cache: true
           cache-dependency-path: '**/*.csproj'
-      - name: Install script dependencies
+
+      - name: Restore
+        run: dotnet restore Starcloud-Minecraft-Launcher.slnx --nologo
+
+      - name: Build
+        run: dotnet build Starcloud-Minecraft-Launcher.slnx -c Release --no-restore --nologo
+
+      - name: Run the shared unit and integration test suite
+        run: dotnet test Starcloud-Minecraft-Launcher.slnx -c Release --no-build --no-restore --nologo --blame-hang-timeout 3m --blame-hang-dump-type none --logger "trx;LogFileName=${{ matrix.name }}-tests.trx"
+
+      - name: Install Linux script dependencies
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y jq
-      - name: Install script dependencies
+
+      - name: Run Linux process and deployment integration gates
+        if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y jq
-      - name: Run complete verification suite
-        run: bash scripts/verify.sh
+          bash scripts/tests/plugin-manifest-scripts.test.sh
+          bash scripts/tests/deploy-plugin.test.sh
+          bash scripts/verify.sh
 
   package:
     name: Package ${{ matrix.rid }}
@@ -50,6 +73,9 @@ jobs:
           - os: windows-latest
             rid: win-x64
             archive: zip
+          - os: macos-latest
+            rid: osx-arm64
+            archive: tar.gz
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     steps:
@@ -76,14 +102,14 @@ jobs:
           if (!(Test-Path "$publishDir/$hostName")) { throw "Native app host missing from publish output: $hostName" }
           Copy-Item README.md, LICENSE -Destination $publishDir
 
-      - name: Create Linux archive
-        if: runner.os == 'Linux'
+      - name: Create Linux or macOS archive
+        if: runner.os == 'Linux' || runner.os == 'macOS'
         shell: bash
         run: |
           version="${GITHUB_REF_NAME#v}"
           mkdir -p artifacts/dist
           tar -C "artifacts/publish/${{ matrix.rid }}" -czf "artifacts/dist/StarcloudMinecraftLauncher-$version-${{ matrix.rid }}.tar.gz" .
-      
+
       - name: Create Windows archive
         if: runner.os == 'Windows'
         shell: pwsh
