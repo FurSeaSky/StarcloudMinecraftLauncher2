@@ -72,6 +72,9 @@ jobs:
           $publishDir = "artifacts/publish/${{ matrix.rid }}"
           if (!(Test-Path "$publishDir/Starcloud.KernelEntry.dll")) { throw "KernelEntry assembly missing from publish output" }
           if (!(Test-Path "$publishDir/Starcloud.Zygote.dll")) { throw "Zygote assembly missing from publish output" }
+          $hostName = if ($IsWindows) { "Starcloud.KernelEntry.exe" } else { "Starcloud.KernelEntry" }
+          if (!(Test-Path "$publishDir/$hostName")) { throw "Native app host missing from publish output: $hostName" }
+          Copy-Item README.md, LICENSE -Destination $publishDir
 
       - name: Create Linux archive
         if: runner.os == 'Linux'
