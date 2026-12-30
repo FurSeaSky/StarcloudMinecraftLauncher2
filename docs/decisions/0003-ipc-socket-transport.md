@@ -54,7 +54,7 @@ ADR-0001 的握手通过 Zygote 标准输出上的 `STARCLOUD_ZYGOTE_READY 1` �
   - 未完成请求恢复：调用方可通过 `IPluginCommunication.CallAsync(..., retryOnReconnect: true)`（或 `CommunicationHub.CallAsync` 重载）标记允许重连后重试，但只对声明为幂等的远程操作（`PluginOperationDescriptor.Idempotent=true`）生效；连接断开/重连时未完成调用以 `RemoteCallInterruptedException` 唤醒并重新发送，最多受调用方超时约束。非幂等操作不自动重放，返回 `ErrorCode="transport"` 和“请求结果未知”错误；等待重连期间超时返回 `timeout`。
   - 重连等待与调用总超时统一受 `CommunicationHub.DefaultCallTimeout`（30 秒）限制。
 - Windows 下 AF_UNIX 多平台兼容性与端点权限策略尚未在真实 Windows 环境验证，列为后续工作；端点文件权限在 Linux 上为仅当前用户读写。
-- 共享内存文件的权限在非 Windows 上由 `SharedMemoryIpcConnection.CreateServer` 显式设置为 `UserRead|UserWrite`；共享内存与 Unix Socket 共用 `IpcPrivateDirectory`，对新建及预先存在的 IPC 目录均设置为 `UserRead|UserWrite|UserExecute`，并拒绝 IPC 目录本身为符号链接/reparse point。新建目录在创建时即指定 Unix mode，已有目录随后校正权限。Windows 下目录 ACL 仍继承自父目录，部署方必须保证 DataRoot ACL 仅授权可信主体；当前代码没有自动重写 Windows ACL，仍需真实 Windows 环境验证。跨用户隔离未在真实多用户环境做访问拒绝测试。
+- 共享内存文件的权限在非 Windows 上由 `SharedMemoryIpcConnection.CreateServer` 显式设置为 `UserRead|UserWrite`；共享内存与 Unix Socket 共用 `IpcPrivateDirectory`。新建的专用 IPC 子目录以及预先存在的专用目录统一设置为 `UserRead|UserWrite|UserExecute`，并拒绝目录本身为符号链接/reparse point。若调用方直接将系统共享临时目录（例如具有 `OtherWrite|StickyBit` 的 `/tmp`）作为端点父目录，则保留该目录原有权限，不对其执行 chmod；IPC backing file/socket 本身仍设置为仅当前用户读写。Windows 下目录 ACL 仍继承自父目录，部署方必须保证 DataRoot ACL 仅授权可信主体；当前代码没有自动重写 Windows ACL，仍需真实 Windows 环境验证。跨用户隔离未在真实多用户环境做访问拒绝测试。
 - 共享内存服务端和客户端文件句柄均使用 `FileShare.ReadWrite | FileShare.Delete`，以允许 Windows 在仍有 peer 映射时将 backing file 标记为待删除；`ServerDispose_DeletesBackingFileAndIsIdempotent` 覆盖 client 仍连接时的删除语义，仍需在 Windows CI/本机实际运行确认。
 - 共享内存通道在接收/发送时校验读写序号（不允许为负、读序号大于写序号、差值超过容量）与头部声明容量对应的文件长度，异常帧长度（`<=0`、超过 `MaxMessageBytes`、数据不完整）显式抛出 `IpcProtocolException`，不会越界读写；共享内存连接本身不检测 peer 存活，仍由保留的 socket 控制连接负责断开检测。
 
