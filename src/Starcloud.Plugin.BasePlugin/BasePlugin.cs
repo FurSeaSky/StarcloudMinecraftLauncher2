@@ -2,7 +2,7 @@ using Starcloud.Plugin.Abstractions.Lifecycle;
 
 namespace Starcloud.Plugin.BasePlugin;
 
-public class BasePlugin : IPlugin
+public abstract class BasePlugin : IPlugin
 {
     private IPluginContext? _context;
 

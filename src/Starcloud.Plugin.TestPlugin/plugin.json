@@ -1,0 +1,16 @@
+{
+  "id": "starcloud.test-plugin",
+  "name": "Starcloud Test Plugin",
+  "version": "1.0.0",
+  "apiVersion": "1",
+  "description": "验证 Starcloud 插件加载、生命周期和通信链路的测试插件。",
+  "runtime": {
+    "type": "dotnet",
+    "entry": "Starcloud.Plugin.TestPlugin.dll"
+  },
+  "dependencies": {
+    "required": [],
+    "optional": []
+  },
+  "permissions": []
+}
