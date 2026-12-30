@@ -49,9 +49,9 @@ if [[ -e "$DEST" && "$FORCE" -ne 1 ]]; then
   echo "错误：插件已存在；如需替换请传入 --force：$DEST" >&2; exit 1;
 fi
 PARENT="$(dirname "$PLUGINS_ROOT")"
-STAGING="$(mktemp -d "$PARENT/.starcloud-plugin-\${PLUGIN_ID}.XXXXXX")"
+STAGING="$(mktemp -d "$PARENT/.starcloud-plugin-${PLUGIN_ID}.XXXXXX")"
 PUBLISHED="$STAGING/publish"
-BACKUP="$PARENT/.starcloud-plugin-\${PLUGIN_ID}.backup.$$"
+BACKUP="$PARENT/.starcloud-plugin-${PLUGIN_ID}.backup.$$"
 INSTALLED=0; HAD_BACKUP=0
 cleanup() {
   status=$?

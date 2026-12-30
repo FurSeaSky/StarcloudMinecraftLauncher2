@@ -92,4 +92,88 @@ public sealed class LifecycleTests
         Assert.Contains(logger.Entries, entry => entry.Message.Contains("TestPlugin 停止"));
         Assert.Contains(logger.Entries, entry => entry.Message.Contains("插件已停止：starcloud.test-plugin"));
     }
+
+    [Fact]
+    public async Task PublishOutput_CanBeDeployedLoadedStartedAndCalledThroughCommunicationHub()
+    {
+        var repositoryRoot = FindRepositoryRoot();
+        var projectPath = Path.Combine(repositoryRoot, "src", "Starcloud.Plugin.TestPlugin", "Starcloud.Plugin.TestPlugin.csproj");
+        Assert.True(File.Exists(projectPath), $"plugin project missing: {projectPath}");
+        var root = ManifestAndDiscoveryTests.CreateTempDir();
+        try
+        {
+            var publishDirectory = Path.Combine(root, "publish");
+            var publish = new Process
+            {
+                StartInfo = new ProcessStartInfo
+                {
+                    FileName = "dotnet",
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    UseShellExecute = false,
+                }
+            };
+            publish.StartInfo.ArgumentList.Add("publish");
+            publish.StartInfo.ArgumentList.Add(projectPath);
+            publish.StartInfo.ArgumentList.Add("--configuration");
+            publish.StartInfo.ArgumentList.Add("Release");
+            publish.StartInfo.ArgumentList.Add("--output");
+            publish.StartInfo.ArgumentList.Add(publishDirectory);
+            publish.StartInfo.ArgumentList.Add("--nologo");
+            publish.StartInfo.ArgumentList.Add("--verbosity");
+            publish.StartInfo.ArgumentList.Add("quiet");
+            Assert.True(publish.Start(), "failed to start dotnet publish");
+            var stdoutTask = publish.StandardOutput.ReadToEndAsync();
+            var stderrTask = publish.StandardError.ReadToEndAsync();
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+            await publish.WaitForExitAsync(timeout.Token);
+            var stdout = await stdoutTask;
+            var stderr = await stderrTask;
+            Assert.True(publish.ExitCode == 0,
+                $"dotnet publish failed ({publish.ExitCode}). stdout: {stdout} stderr: {stderr}");
+
+            Assert.True(File.Exists(Path.Combine(publishDirectory, "Starcloud.Plugin.TestPlugin.dll")));
+            Assert.True(File.Exists(Path.Combine(publishDirectory, "Starcloud.Plugin.BasePlugin.dll")));
+            Assert.True(File.Exists(Path.Combine(publishDirectory, "plugin.json")));
+            var pluginRoot = Path.Combine(root, "plugins");
+            var deployedPlugin = Path.Combine(pluginRoot, "starcloud.test-plugin");
+            Directory.CreateDirectory(deployedPlugin);
+            foreach (var file in Directory.EnumerateFiles(publishDirectory))
+                File.Copy(file, Path.Combine(deployedPlugin, Path.GetFileName(file)));
+
+            var logger = new ZygoteTestLogger();
+            await using var host = new ZygoteHost(
+                logger, new ZygoteOptions(new[] { pluginRoot }, Path.Combine(root, "data")));
+            host.Initialize();
+            Assert.Empty(host.InvalidPlugins);
+            Assert.Single(host.Plan.Order);
+            await host.StartAsync();
+            var status = Assert.Single(host.Statuses);
+            Assert.Equal(PluginState.Started, status.State);
+            var echo = await host.Hub.CallAsync(
+                "publish-integration-test", "starcloud.test-plugin", "echo",
+                "published-plugin-ok", CancellationToken.None);
+            Assert.True(echo.Success);
+            Assert.Equal("published-plugin-ok", echo.Result);
+            await host.StopAllAsync();
+            Assert.Contains(logger.Entries, entry => entry.Message.Contains("TestPlugin 停止"));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private static string FindRepositoryRoot()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory);
+             directory is not null;
+             directory = directory.Parent)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "Starcloud-Minecraft-Launcher.slnx")))
+                return directory.FullName;
+        }
+        throw new DirectoryNotFoundException($"Could not locate repository root from {AppContext.BaseDirectory}");
+    }
+
 }
