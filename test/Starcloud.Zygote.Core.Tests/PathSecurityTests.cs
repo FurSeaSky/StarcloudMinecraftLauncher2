@@ -152,6 +152,22 @@ public sealed class PathSecurityTests
     }
 
     [Fact]
+    public async Task Initialize_RejectsMissingEntryFileBeforeDependencyResolution()
+    {
+        var root = ManifestAndDiscoveryTests.CreateTempDir();
+        var pluginDir = CreatePluginDirectory(root, "missing");
+        WriteManifest(pluginDir, "missing-plugin", "missing.dll");
+
+        var logger = new ZygoteTestLogger();
+        await using var host = CreateHost(root, logger);
+        host.Initialize();
+
+        var invalid = AssertRejected(host);
+        Assert.Contains("不存在", invalid.Error);
+        Assert.DoesNotContain(host.Plan.Order, descriptor => descriptor.Id == "missing-plugin");
+    }
+
+    [Fact]
     public async Task Initialize_RejectsPluginDirectoryThatIsASymlink()
     {
         if (OperatingSystem.IsWindows())
