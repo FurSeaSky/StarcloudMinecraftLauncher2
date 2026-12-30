@@ -5,8 +5,8 @@ namespace Starcloud.Ipc;
 
 public static class IpcSocketPath
 {
-    // Leave headroom below the platform sockaddr_un limit (108 bytes on Linux
-    // and Windows; macOS has a smaller limit). Count encoded bytes, not UTF-16 chars.
+    // Use a conservative UTF-8 byte budget across supported Unix-domain socket implementations.
+    // Count encoded bytes, not UTF-16 characters.
     public const int MaxPathLength = 100;
 
     public static bool FitsPlatformLimit(string path)
