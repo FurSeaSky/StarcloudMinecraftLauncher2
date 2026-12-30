@@ -1,4 +1,4 @@
-name: Verify
+name: CI
 
 on:
   push:
@@ -13,10 +13,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  verify:
+  linux-verify:
+    name: Linux build, unit and integration tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -25,11 +30,60 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+          cache: true
+          cache-dependency-path: '**/*.csproj'
 
       - name: Install script dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y jq
 
-      - name: Verify build, tests, publish and deployment
+      - name: Restore
+        run: dotnet restore Starcloud-Minecraft-Launcher.slnx --nologo
+
+      - name: Build
+        run: dotnet build Starcloud-Minecraft-Launcher.slnx -c Release --no-restore --nologo
+
+      - name: Unit and integration tests
+        run: dotnet test Starcloud-Minecraft-Launcher.slnx -c Release --no-build --no-restore --nologo --logger "trx;LogFileName=linux-tests.trx"
+
+      - name: Publish and deployment integration tests
+        run: |
+          bash scripts/tests/plugin-manifest-scripts.test.sh
+          bash scripts/tests/deploy-plugin.test.sh
+
+      - name: Kernel process end-to-end verification
         run: bash scripts/verify.sh
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-linux
+          path: '**/TestResults/**/*.trx'
+          if-no-files-found: ignore
+          retention-days: 14
+
+  windows-build:
+    name: Windows build and test
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+          cache: true
+          cache-dependency-path: '**/*.csproj'
+
+      - name: Restore
+        run: dotnet restore Starcloud-Minecraft-Launcher.slnx --nologo
+
+      - name: Build
+        run: dotnet build Starcloud-Minecraft-Launcher.slnx -c Release --no-restore --nologo
+
+      - name: Cross-platform tests (Unix-domain socket-specific suite excluded)
+        run: dotnet test Starcloud-Minecraft-Launcher.slnx -c Release --no-build --no-restore --nologo --filter "FullyQualifiedName!~Starcloud.Zygote.Core.Tests.IpcTests"
