@@ -53,7 +53,7 @@ public sealed class SharedMemoryIpcReliabilityTests
             return;
         }
 
-        var root = ManifestAndDiscoveryTests.CreateTempDir();
+        var root = CreateShortTempDir();
         var ipcDir = Path.Combine(root, "ipc");
         var endpoint = Path.Combine(ipcDir, "plugin.sock");
         Assert.True(IpcSocketPath.FitsPlatformLimit(endpoint));
@@ -98,7 +98,7 @@ public sealed class SharedMemoryIpcReliabilityTests
             return;
         }
 
-        var root = ManifestAndDiscoveryTests.CreateTempDir();
+        var root = CreateShortTempDir();
         var realDirectory = Path.Combine(root, "real-ipc");
         Directory.CreateDirectory(realDirectory);
         var ipcDirectory = Path.Combine(root, "ipc");
@@ -529,6 +529,16 @@ public sealed class SharedMemoryIpcReliabilityTests
 
         await server.DisposeAsync();
         Assert.False(File.Exists(path));
+    }
+
+
+    private static string CreateShortTempDir()
+    {
+        var endpoint = IpcSocketPath.CreateTemporary("sc");
+        var temporaryRoot = Path.GetDirectoryName(endpoint) ?? Path.GetTempPath();
+        var directory = Path.Combine(temporaryRoot, "sc-" + Guid.NewGuid().ToString("N")[..12]);
+        Directory.CreateDirectory(directory);
+        return directory;
     }
 
     private static string CreateChannelPath(string name = "channel.smem") =>
