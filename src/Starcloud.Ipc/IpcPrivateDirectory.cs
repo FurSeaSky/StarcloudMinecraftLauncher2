@@ -9,7 +9,15 @@ internal static class IpcPrivateDirectory
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         var fullPath = Path.GetFullPath(path);
-        Directory.CreateDirectory(fullPath);
+        if (OperatingSystem.IsWindows())
+        {
+            Directory.CreateDirectory(fullPath);
+        }
+        else
+        {
+            // 新建目录时即应用最小权限，随后再校正预先存在目录的权限。
+            Directory.CreateDirectory(fullPath, PrivateDirectoryMode);
+        }
 
         var directory = new DirectoryInfo(fullPath);
         if ((directory.Attributes & FileAttributes.ReparsePoint) != 0 || directory.LinkTarget is not null)
