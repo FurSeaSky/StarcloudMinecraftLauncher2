@@ -19,7 +19,7 @@ public sealed class PluginIpcEndToEndTests
         var root = ManifestAndDiscoveryTests.CreateTempDir();
         var logger = new ZygoteTestLogger();
         await using var hub = new CommunicationHub(logger, authToken: "integration-test-token");
-        var endpoint = Path.Combine(root, "plugin-ipc.sock");
+        var endpoint = IpcSocketPath.CreateTemporary("plugin-ipc");
         await using var server = new PluginIpcServer(endpoint, hub, logger);
         server.Start();
 
