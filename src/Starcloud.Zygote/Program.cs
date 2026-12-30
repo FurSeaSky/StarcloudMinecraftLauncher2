@@ -28,7 +28,7 @@ internal static class Program
         Starcloud.Logger.Logger.Instance.Configure(new LoggerOptions
         {
             WriteToConsole = true,
-            WriteToFile = true,
+            WriteToFile = startup.WriteLogFile,
             MinimumLevel = LogLevel.Debug,
             LogDirectory = Path.Combine(startup.DataRoot, "logs"),
         });

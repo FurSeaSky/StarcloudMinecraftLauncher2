@@ -101,31 +101,56 @@ public sealed class Logger : IAsyncDisposable
                 message += Environment.NewLine + exception;
 
             var formatted = FormatLog(level, message, timestamp);
+            EmitLocked(options, timestamp, formatted);
+        }
+    }
 
-            // 控制台输出
-            if (options.WriteToConsole)
+    /// <summary>
+    /// 提交已格式化的原始日志行（不追加级别与时间前缀），用于转发其他进程的输出。
+    /// </summary>
+    public void LogRaw(LogLevel level, string message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+
+        lock (_sync)
+        {
+            if (_disposed)
+                return;
+
+            var options = _options;
+            if (level < options.MinimumLevel ||
+                options.MinimumLevel == LogLevel.None)
+                return;
+
+            EmitLocked(options, DateTime.Now, message);
+        }
+    }
+
+    private void EmitLocked(LoggerOptions options, DateTime timestamp, string formatted)
+    {
+        // 控制台输出
+        if (options.WriteToConsole)
+        {
+            lock (_consoleSync)
+                Console.WriteLine(formatted);
+        }
+
+        // 提交文件写入队列
+        if (options.WriteToFile)
+        {
+            var entry = new LogEntry(
+                timestamp,
+                formatted,
+                options.LogDirectory
+            );
+
+            if (!_queue.Writer.TryWrite(entry))
             {
                 lock (_consoleSync)
-                    Console.WriteLine(formatted);
-            }
-
-            // 提交文件写入队列
-            if (options.WriteToFile)
-            {
-                var entry = new LogEntry(
-                    timestamp,
-                    formatted,
-                    options.LogDirectory
-                );
-
-                if (!_queue.Writer.TryWrite(entry))
                 {
-                    lock (_consoleSync)
-                    {
-                        Console.Error.WriteLine(
-                            "[LOGGER] Failed to enqueue log."
-                        );
-                    }
+                    Console.Error.WriteLine(
+                        "[LOGGER] Failed to enqueue log."
+                    );
                 }
             }
         }

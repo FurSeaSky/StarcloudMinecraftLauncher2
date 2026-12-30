@@ -14,6 +14,13 @@ public sealed class ZygoteProcessSupervisor
     private const int MaxDiagnosticChars = 4096;
     private static readonly TimeSpan BestEffortTimeout = TimeSpan.FromSeconds(5);
 
+    private readonly Action<ZygoteProcessOutputLine>? _output;
+
+    public ZygoteProcessSupervisor(Action<ZygoteProcessOutputLine>? output = null)
+    {
+        _output = output;
+    }
+
     public async Task<ZygoteLaunchResult> StartAsync(
         ZygoteStartOptions options,
         CancellationToken cancellationToken = default)
@@ -93,8 +100,8 @@ public sealed class ZygoteProcessSupervisor
         startupCts.CancelAfter(options.EffectiveStartupTimeout);
 
         var stderrBuffer = new BoundedTextBuffer(MaxDiagnosticChars);
-        var stderrTask = DrainAsync(process.StandardError, stderrBuffer, lifetimeCts.Token);
-        var stdoutTask = DrainAsync(process.StandardOutput, null, lifetimeCts.Token);
+        var stderrTask = DrainAsync(process.StandardError, stderrBuffer, isStandardError: true, lifetimeCts.Token);
+        var stdoutTask = DrainAsync(process.StandardOutput, null, isStandardError: false, lifetimeCts.Token);
 
         IpcSocketConnection? connection = null;
         try
@@ -186,13 +193,18 @@ public sealed class ZygoteProcessSupervisor
         return buffer.ToString();
     }
 
-    private static async Task DrainAsync(StreamReader reader, BoundedTextBuffer? buffer, CancellationToken cancellationToken)
+    private async Task DrainAsync(
+        StreamReader reader,
+        BoundedTextBuffer? buffer,
+        bool isStandardError,
+        CancellationToken cancellationToken)
     {
         try
         {
             while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
             {
                 buffer?.Append(line + Environment.NewLine);
+                _output?.Invoke(new ZygoteProcessOutputLine(line, isStandardError));
             }
         }
         catch (OperationCanceledException)

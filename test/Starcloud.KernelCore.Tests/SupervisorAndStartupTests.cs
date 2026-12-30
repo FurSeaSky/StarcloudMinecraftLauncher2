@@ -51,6 +51,30 @@ public sealed class ZygoteProcessSupervisorTests
     }
 
     [Fact]
+    public async Task StartAsync_ForwardsStdoutAndStderrLines()
+    {
+        var lines = new List<Starcloud.Zygote.Contracts.dto.ZygoteProcessOutputLine>();
+        var supervisor = new ZygoteProcessSupervisor(line =>
+        {
+            lock (lines)
+            {
+                lines.Add(line);
+            }
+        });
+        var result = await supervisor.StartAsync(new ZygoteStartOptions(
+            HelperExecutablePath(),
+            new[] { "exit-before-ready" },
+            StartupTimeout: TimeSpan.FromSeconds(5)));
+
+        Assert.Equal(ZygoteLaunchStatus.ExitedBeforeReady, result.Status);
+        lock (lines)
+        {
+            Assert.Contains(lines, line => line.Text == "stdout-before-ready" && !line.IsStandardError);
+            Assert.Contains(lines, line => line.Text == "boom" && line.IsStandardError);
+        }
+    }
+
+    [Fact]
     public async Task StartAsync_ReportsStartupTimedOutAndKillsProcess()
     {
         var supervisor = new ZygoteProcessSupervisor();

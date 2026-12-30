@@ -15,6 +15,7 @@ internal static class Program
         switch (mode)
         {
             case "exit-before-ready":
+                Console.WriteLine("stdout-before-ready");
                 Console.Error.WriteLine("boom");
                 return 3;
             case "never-ready":

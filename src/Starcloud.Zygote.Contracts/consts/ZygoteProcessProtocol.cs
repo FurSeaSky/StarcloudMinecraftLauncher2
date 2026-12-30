@@ -8,6 +8,7 @@ public static class ZygoteProcessProtocol
     public const int Version = 2;
     public const string DataRootOption = "--data-root";
     public const string IpcEndpointOption = "--ipc-endpoint";
+    public const string NoLogFileOption = "--no-log-file";
     public const string KernelSource = "kernel";
     public const string ZygoteSource = "zygote";
     public const string HelloRequestType = "kernel.hello";
