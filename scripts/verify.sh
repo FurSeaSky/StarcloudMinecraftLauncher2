@@ -17,7 +17,7 @@ dotnet format whitespace Starcloud-Minecraft-Launcher.slnx --verify-no-changes -
 pass "新增 IPC 集成测试格式检查通过"
 
 echo "== 2. 单元测试 =="
-dotnet test Starcloud-Minecraft-Launcher.slnx -c Debug --no-build --nologo
+timeout --signal=TERM --kill-after=10s 180s dotnet test Starcloud-Minecraft-Launcher.slnx -c Debug --no-build --nologo
 pass "dotnet test 全部通过"
 
 echo "== 2.1 插件 Manifest 生成与部署脚本测试 =="
@@ -67,7 +67,7 @@ run_kernel() {
   local name="$1"; shift
   local log="$TMP/$name.log"
   set +e
-  timeout 40s dotnet "$KERNEL_DLL" "$@" >"$log" 2>&1
+  HTTPS_PROXY=http://127.0.0.1:1 HTTP_PROXY=http://127.0.0.1:1 \\\n  https_proxy=http://127.0.0.1:1 http_proxy=http://127.0.0.1:1 \\\n    timeout --signal=TERM --kill-after=5s 20s dotnet "$KERNEL_DLL" "$@" >"$log" 2>&1
   CODE=$?
   set -e
   cat "$log"
