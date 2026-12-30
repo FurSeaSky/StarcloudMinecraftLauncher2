@@ -20,6 +20,10 @@ echo "== 2.1 插件 Manifest 生成与部署脚本测试 =="
 bash scripts/tests/plugin-manifest-scripts.test.sh
 pass "插件 Manifest 脚本测试完成"
 
+echo "== 2.2 插件 dotnet publish 与实际部署集成测试 =="
+bash scripts/tests/deploy-plugin.test.sh
+pass "插件 publish 与部署集成测试完成"
+
 echo "== 3. Issue #11：用户级 IDE 配置未跟踪且被忽略 =="
 if git ls-files -- '*.user' '*.DotSettings.user' '*.suo' '.vs/*' | grep -q .; then
   fail "仍有跟踪的用户级 IDE 配置文件"
