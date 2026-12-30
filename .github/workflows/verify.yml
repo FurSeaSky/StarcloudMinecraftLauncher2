@@ -45,7 +45,7 @@ jobs:
         run: dotnet build Starcloud-Minecraft-Launcher.slnx -c Release --no-restore --nologo
 
       - name: Unit and integration tests
-        run: dotnet test Starcloud-Minecraft-Launcher.slnx -c Release --no-build --no-restore --nologo --logger "trx;LogFileName=linux-tests.trx"
+        run: timeout --signal=TERM --kill-after=10s 900s dotnet test Starcloud-Minecraft-Launcher.slnx -c Release --no-build --no-restore --nologo --blame-hang-timeout 3m --blame-hang-dump-type none --logger "trx;LogFileName=linux-tests.trx"
 
       - name: Publish and deployment integration tests
         run: |
@@ -86,4 +86,4 @@ jobs:
         run: dotnet build Starcloud-Minecraft-Launcher.slnx -c Release --no-restore --nologo
 
       - name: Platform-independent KernelCore tests
-        run: dotnet test Starcloud-Minecraft-Launcher.slnx -c Release --no-build --no-restore --nologo --filter "FullyQualifiedName!~Starcloud.Zygote.Core.Tests"
+        run: dotnet test Starcloud-Minecraft-Launcher.slnx -c Release --no-build --no-restore --nologo --blame-hang-timeout 3m --blame-hang-dump-type none --filter "FullyQualifiedName!~Starcloud.Zygote.Core.Tests"
