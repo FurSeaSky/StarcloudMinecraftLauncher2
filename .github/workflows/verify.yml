@@ -69,14 +69,18 @@ jobs:
           if ($files.Count -ne 2) { throw "Expected TRX output from both test projects; found $($files.Count)." }
           foreach ($file in $files) {
             [xml]$trx = Get-Content -Raw $file.FullName
-            $counters = $trx.TestRun.ResultSummary.Counters
-            $total = [int]$counters.total
-            $passed = [int]$counters.passed
-            $failed = [int]$counters.failed
-            $skipped = [int]$counters.notExecuted
+            $counters = $trx.SelectSingleNode("//*[local-name()='ResultSummary']/*[local-name()='Counters']")
+            if ($null -eq $counters) { throw "TRX summary counters are missing in $($file.FullName)." }
+            $total = [int]$counters.GetAttribute("total")
+            $failed = [int]$counters.GetAttribute("failed")
+            $results = @($trx.SelectNodes("//*[local-name()='UnitTestResult']"))
+            $passed = @($results | Where-Object { $_.GetAttribute("outcome") -eq "Passed" }).Count
+            $skipped = @($results | Where-Object { $_.GetAttribute("outcome") -eq "NotExecuted" }).Count
+            $unexpected = @($results | Where-Object { $_.GetAttribute("outcome") -notin @("Passed", "NotExecuted") })
             if ($total -le 0) { throw "No tests were discovered in $($file.FullName)." }
-            if (($passed + $failed + $skipped) -ne $total) { throw "Inconsistent TRX counters in $($file.FullName)." }
-            if ($failed -ne 0) { throw "Failed tests recorded in $($file.FullName)." }
+            if ($results.Count -ne $total) { throw "TRX result count ($($results.Count)) does not match total ($total) in $($file.FullName)." }
+            if ($failed -ne 0 -or $unexpected.Count -ne 0) { throw "Non-passing test outcomes found in $($file.FullName)." }
+            if (($passed + $skipped) -ne $total) { throw "TRX Passed/Skipped outcomes do not account for all tests in $($file.FullName)." }
             Write-Host "$($file.Name): total=$total passed=$passed skipped=$skipped"
           }
 
