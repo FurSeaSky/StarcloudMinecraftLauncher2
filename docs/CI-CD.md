@@ -40,7 +40,11 @@ longer owns KernelEntry process lifecycle coverage.
 ## Release packaging
 
 A `v*` tag starts release verification on Linux, Windows, and macOS. Packaging
-starts only after all three verification jobs pass.
+starts only after all three verification jobs pass. The workflow also supports
+`workflow_dispatch`: a manual run performs the same verification and packaging
+for all three RIDs, uploads the archives and checksums as Actions Artifacts, and
+does not create a GitHub Release. Manual packages use a `0.0.0-ci.<run>` version.
+Only a `v*` tag push can reach the GitHub Release publication job.
 
 | RID | Runner | Package |
 | --- | --- | --- |
