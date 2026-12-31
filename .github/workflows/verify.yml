@@ -52,8 +52,29 @@ jobs:
       - name: Build
         run: dotnet build Starcloud-Minecraft-Launcher.slnx -c Release --no-restore --nologo
 
+      - name: Verify C# formatting
+        run: dotnet format whitespace Starcloud-Minecraft-Launcher.slnx --verify-no-changes --no-restore
+
       - name: Run the shared unit and integration test suite
         run: dotnet test Starcloud-Minecraft-Launcher.slnx -c Release --no-build --no-restore --nologo --blame-hang-timeout 3m --blame-hang-dump-type none --logger "trx;LogFileName=${{ matrix.name }}-tests.trx"
+
+      - name: Validate test result files
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -Path "test" -Filter "${{ matrix.name }}-tests.trx" -Recurse -File
+          if ($files.Count -ne 2) { throw "Expected TRX output from both test projects; found $($files.Count)." }
+          foreach ($file in $files) {
+            [xml]$trx = Get-Content -Raw $file.FullName
+            $counters = $trx.TestRun.ResultSummary.Counters
+            $total = [int]$counters.total
+            $passed = [int]$counters.passed
+            $failed = [int]$counters.failed
+            $skipped = [int]$counters.notExecuted
+            if ($total -le 0) { throw "No tests were discovered in $($file.FullName)." }
+            if (($passed + $failed + $skipped) -ne $total) { throw "Inconsistent TRX counters in $($file.FullName)." }
+            if ($failed -ne 0) { throw "Failed tests recorded in $($file.FullName)." }
+            Write-Host "$($file.Name): total=$total passed=$passed skipped=$skipped"
+          }
 
       # Shell-based manifest/deployment checks remain supplementary Linux checks.
       # KernelEntry lifecycle coverage is exercised by the shared .NET test suite on all runners.
@@ -85,6 +106,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: test-results-${{ matrix.name }}
-          path: '**/TestResults/**/*.trx'
-          if-no-files-found: ignore
+          path: 'test/**/TestResults/**/*.trx'
+          if-no-files-found: error
           retention-days: 14
