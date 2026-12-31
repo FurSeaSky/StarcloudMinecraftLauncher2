@@ -68,13 +68,10 @@ public sealed class PathSecurityTests
         Assert.DoesNotContain(host.Plan.Order, d => d.Id == "helper-plugin");
     }
 
-    [Fact]
+    [UnixFact]
     public async Task Initialize_RejectsSymlinkEntryPointingOutsidePluginDirectory()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            return;
-        }
+        
 
         var root = ManifestAndDiscoveryTests.CreateTempDir();
         var pluginDir = CreatePluginDirectory(root, "helper");
@@ -94,13 +91,10 @@ public sealed class PathSecurityTests
         Assert.DoesNotContain(host.Plan.Order, d => d.Id == "helper-plugin");
     }
 
-    [Fact]
+    [UnixFact]
     public async Task Initialize_RejectsSymlinkedSubdirectoryPointingOutsidePluginDirectory()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            return;
-        }
+        
 
         var root = ManifestAndDiscoveryTests.CreateTempDir();
         var pluginDir = CreatePluginDirectory(root, "helper");
@@ -119,13 +113,10 @@ public sealed class PathSecurityTests
         Assert.DoesNotContain(host.Plan.Order, d => d.Id == "helper-plugin");
     }
 
-    [Fact]
+    [UnixFact]
     public async Task Initialize_AllowsSymlinkEntryPointingInsidePluginDirectory()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            return;
-        }
+        
 
         var root = ManifestAndDiscoveryTests.CreateTempDir();
         var pluginDir = CreatePluginDirectory(root, "helper");
@@ -169,13 +160,10 @@ public sealed class PathSecurityTests
         Assert.DoesNotContain(host.Plan.Order, descriptor => descriptor.Id == "missing-plugin");
     }
 
-    [Fact]
+    [UnixFact]
     public async Task Initialize_RejectsPluginDirectoryThatIsASymlink()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            return;
-        }
+        
 
         var root = ManifestAndDiscoveryTests.CreateTempDir();
         var realDir = Path.Combine(root, "real-helper");
