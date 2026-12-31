@@ -27,8 +27,6 @@ public sealed class SharedMemoryIpcReliabilityTests
     [UnixFact]
     public async Task CreateServer_RestrictsDirectoryAndFilePermissions()
     {
-        
-
         var root = ManifestAndDiscoveryTests.CreateTempDir();
         var ipcDir = Path.Combine(root, "ipc");
         var path = Path.Combine(ipcDir, "channel.smem");
@@ -45,8 +43,6 @@ public sealed class SharedMemoryIpcReliabilityTests
     [UnixFact]
     public async Task SocketServer_RestrictsEndpointAndDirectoryPermissions()
     {
-        
-
         var root = CreateShortTempDir();
         var ipcDir = Path.Combine(root, "ipc");
         var endpoint = Path.Combine(ipcDir, "plugin.sock");
@@ -64,8 +60,6 @@ public sealed class SharedMemoryIpcReliabilityTests
     [UnixFact]
     public async Task CreateServer_RestrictsPermissionsOfExistingDirectory()
     {
-        
-
         var root = ManifestAndDiscoveryTests.CreateTempDir();
         var ipcDir = Path.Combine(root, "ipc");
         Directory.CreateDirectory(ipcDir);
@@ -84,8 +78,6 @@ public sealed class SharedMemoryIpcReliabilityTests
     [UnixFact]
     public void IpcServers_RejectSymlinkedPrivateDirectory()
     {
-        
-
         var root = CreateShortTempDir();
         var realDirectory = Path.Combine(root, "real-ipc");
         Directory.CreateDirectory(realDirectory);
