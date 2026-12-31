@@ -93,6 +93,8 @@ public sealed class PathSecurityTests
     }
 
     [UnixFact]
+    [SupportedOSPlatform("linux")]
+    [SupportedOSPlatform("macos")]
     public async Task Initialize_RejectsSymlinkedSubdirectoryPointingOutsidePluginDirectory()
     {
         var root = ManifestAndDiscoveryTests.CreateTempDir();
@@ -113,6 +115,8 @@ public sealed class PathSecurityTests
     }
 
     [UnixFact]
+    [SupportedOSPlatform("linux")]
+    [SupportedOSPlatform("macos")]
     public async Task Initialize_AllowsSymlinkEntryPointingInsidePluginDirectory()
     {
         var root = ManifestAndDiscoveryTests.CreateTempDir();
@@ -158,6 +162,8 @@ public sealed class PathSecurityTests
     }
 
     [UnixFact]
+    [SupportedOSPlatform("linux")]
+    [SupportedOSPlatform("macos")]
     public async Task Initialize_RejectsPluginDirectoryThatIsASymlink()
     {
         var root = ManifestAndDiscoveryTests.CreateTempDir();
