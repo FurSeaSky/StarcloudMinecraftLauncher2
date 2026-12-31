@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Runtime.Versioning;
 using Starcloud.Ipc;
 using Starcloud.Ipc.consts;
 using Starcloud.Ipc.enums;
@@ -25,6 +26,8 @@ public sealed class SharedMemoryIpcReliabilityTests
     private const string HelperExecutableName = "Starcloud.KernelCore.Tests.Helper";
 
     [UnixFact]
+    [SupportedOSPlatform("linux")]
+    [SupportedOSPlatform("macos")]
     public async Task CreateServer_RestrictsDirectoryAndFilePermissions()
     {
         var root = ManifestAndDiscoveryTests.CreateTempDir();
