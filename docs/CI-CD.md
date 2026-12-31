@@ -39,7 +39,7 @@ TRX report. Missing reports, zero-test reports, inconsistent counters, or
 failed tests fail the job. Reports are uploaded as required artifacts rather
 than silently ignored.
 
-C# whitespace formatting is verified across the solution in CI, release
+CI also checks that every `*.Tests.csproj` under `test/` is registered in the solution, preventing an unregistered test project from silently falling outside the test run. The same check is part of local verification.\n\nC# whitespace formatting is verified across the solution in CI, release
 verification, and `scripts/verify.sh`. The local script remains a Linux
 maintenance script and does not own KernelEntry process lifecycle coverage.
 
