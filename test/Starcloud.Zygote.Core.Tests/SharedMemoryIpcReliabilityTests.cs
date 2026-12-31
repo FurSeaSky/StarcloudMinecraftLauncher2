@@ -24,13 +24,10 @@ public sealed class SharedMemoryIpcReliabilityTests
     private const long ClientReadOffset = 136;
     private const string HelperExecutableName = "Starcloud.KernelCore.Tests.Helper";
 
-    [Fact]
+    [UnixFact]
     public async Task CreateServer_RestrictsDirectoryAndFilePermissions()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            return;
-        }
+        
 
         var root = ManifestAndDiscoveryTests.CreateTempDir();
         var ipcDir = Path.Combine(root, "ipc");
@@ -45,13 +42,10 @@ public sealed class SharedMemoryIpcReliabilityTests
             File.GetUnixFileMode(path));
     }
 
-    [Fact]
+    [UnixFact]
     public async Task SocketServer_RestrictsEndpointAndDirectoryPermissions()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            return;
-        }
+        
 
         var root = CreateShortTempDir();
         var ipcDir = Path.Combine(root, "ipc");
@@ -67,13 +61,10 @@ public sealed class SharedMemoryIpcReliabilityTests
             File.GetUnixFileMode(endpoint));
     }
 
-    [Fact]
+    [UnixFact]
     public async Task CreateServer_RestrictsPermissionsOfExistingDirectory()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            return;
-        }
+        
 
         var root = ManifestAndDiscoveryTests.CreateTempDir();
         var ipcDir = Path.Combine(root, "ipc");
@@ -90,13 +81,10 @@ public sealed class SharedMemoryIpcReliabilityTests
             File.GetUnixFileMode(ipcDir));
     }
 
-    [Fact]
+    [UnixFact]
     public void IpcServers_RejectSymlinkedPrivateDirectory()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            return;
-        }
+        
 
         var root = CreateShortTempDir();
         var realDirectory = Path.Combine(root, "real-ipc");
