@@ -71,8 +71,6 @@ public sealed class PathSecurityTests
     [UnixFact]
     public async Task Initialize_RejectsSymlinkEntryPointingOutsidePluginDirectory()
     {
-        
-
         var root = ManifestAndDiscoveryTests.CreateTempDir();
         var pluginDir = CreatePluginDirectory(root, "helper");
         var outsideDir = Path.Combine(root, "outside");
@@ -94,8 +92,6 @@ public sealed class PathSecurityTests
     [UnixFact]
     public async Task Initialize_RejectsSymlinkedSubdirectoryPointingOutsidePluginDirectory()
     {
-        
-
         var root = ManifestAndDiscoveryTests.CreateTempDir();
         var pluginDir = CreatePluginDirectory(root, "helper");
         var outsideDir = Path.Combine(root, "outside");
@@ -116,8 +112,6 @@ public sealed class PathSecurityTests
     [UnixFact]
     public async Task Initialize_AllowsSymlinkEntryPointingInsidePluginDirectory()
     {
-        
-
         var root = ManifestAndDiscoveryTests.CreateTempDir();
         var pluginDir = CreatePluginDirectory(root, "helper");
         CopyHelperDll(pluginDir);
@@ -163,8 +157,6 @@ public sealed class PathSecurityTests
     [UnixFact]
     public async Task Initialize_RejectsPluginDirectoryThatIsASymlink()
     {
-        
-
         var root = ManifestAndDiscoveryTests.CreateTempDir();
         var realDir = Path.Combine(root, "real-helper");
         Directory.CreateDirectory(realDir);
