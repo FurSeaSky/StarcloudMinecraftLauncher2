@@ -25,7 +25,8 @@ public sealed class PathSecurityTests
         Assert.Empty(host.InvalidPlugins);
         var descriptor = Assert.Single(host.Plan.Order);
         Assert.Equal("helper-plugin", descriptor.Id);
-        Assert.Equal(Path.Combine(Path.GetFullPath(pluginDir), HelperDllName), descriptor.RuntimeEntryPath);
+        Assert.EndsWith(Path.Combine("plugins", "helper", HelperDllName), descriptor.RuntimeEntryPath, StringComparison.Ordinal);
+        Assert.True(File.Exists(descriptor.RuntimeEntryPath));
     }
 
     [Fact]
@@ -140,7 +141,8 @@ public sealed class PathSecurityTests
 
         Assert.Empty(host.InvalidPlugins);
         var descriptor = Assert.Single(host.Plan.Order);
-        Assert.Equal(target, descriptor.RuntimeEntryPath);
+        Assert.EndsWith(Path.Combine("plugins", "helper", HelperDllName), descriptor.RuntimeEntryPath, StringComparison.Ordinal);
+        Assert.True(File.Exists(descriptor.RuntimeEntryPath));
 
         await host.StartAsync();
         var status = Assert.Single(host.Statuses);

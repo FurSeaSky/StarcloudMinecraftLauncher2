@@ -7,7 +7,8 @@ namespace Starcloud.Zygote.Bootstrap;
 public sealed record ZygoteStartupOptions(
     string DataRoot,
     string KernelIpcEndpoint,
-    string PluginIpcEndpoint)
+    string PluginIpcEndpoint,
+    bool WriteLogFile = true)
 {
     public const string PluginIpcEndpointOption = "--plugin-ipc-endpoint";
 
@@ -21,10 +22,17 @@ public sealed record ZygoteStartupOptions(
         string? dataRoot = null;
         string? kernelEndpoint = null;
         string? pluginEndpoint = null;
+        var writeLogFile = true;
 
         for (var i = 0; i < args.Count; i++)
         {
             var arg = args[i];
+            if (string.Equals(arg, ZygoteProcessProtocol.NoLogFileOption, StringComparison.Ordinal))
+            {
+                writeLogFile = false;
+                continue;
+            }
+
             if (arg is ZygoteProcessProtocol.DataRootOption
                 or ZygoteProcessProtocol.IpcEndpointOption
                 or PluginIpcEndpointOption)
@@ -77,7 +85,7 @@ public sealed record ZygoteStartupOptions(
             error = $"插件 IPC 端点路径过长（{resolvedPluginEndpoint.Length} 字符，最多 {IpcSocketPath.MaxPathLength}）：{resolvedPluginEndpoint}";
             return false;
         }
-        options = new ZygoteStartupOptions(resolvedDataRoot, Path.GetFullPath(kernelEndpoint), resolvedPluginEndpoint);
+        options = new ZygoteStartupOptions(resolvedDataRoot, Path.GetFullPath(kernelEndpoint), resolvedPluginEndpoint, writeLogFile);
         return true;
     }
 

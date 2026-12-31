@@ -84,7 +84,8 @@ IPC 传输技术与序列化格式、插件 Manifest 最终 Schema、插件包�
 │   ├── Starcloud.Zygote/              # Zygote 可执行程序：插件发现/校验/依赖解析/生命周期/通信中心
 │   ├── Starcloud.Zygote.Contracts/    # Kernel↔Zygote 版本化进程控制协议（握手、关闭）
 │   ├── Starcloud.Plugin.Abstractions/ # 插件契约：清单、生命周期、服务、事件、IPC
-│   ├── Starcloud.Plugin.BasePlugin/   # 插件基类（生命周期状态与默认日志）
+│   ├── Starcloud.Plugin.BasePlugin/   # 插件基类（生命周期状态与默认日志
+│   ├── Starcloud.Plugin.TestPlugin/   # 可运行的 C# 示例/回归测试插件
 │   ├── Starcloud.Updater/             # 独立更新器（等待 Kernel 退出后替换文件、失败回滚、重启）
 │   ├── Starcloud.Updater.Contracts/   # 独立更新器进程参数、结果与协议
 │   ├── Starcloud.Plugin.UI.Front/     # 前端 UI 插件骨架（Avalonia 入口，未接入 Zygote）
@@ -160,7 +161,7 @@ dotnet src/Starcloud.KernelEntry/bin/Debug/net10.0/Starcloud.KernelEntry.dll \
   --zygote src/Starcloud.Zygote/bin/Debug/net10.0/Starcloud.Zygote
 ```
 
-当前 Kernel 会先执行更新检查与门禁判断，满足条件后启动 `--zygote` 指定的 `Starcloud.Zygote` 可执行程序，并通过 Unix Domain Socket 完成 `kernel.hello`/`zygote.ready` 握手；Zygote 随即扫描 `<data-root>/plugins` 下各插件目录的 `plugin.json`，校验 Manifest、解析依赖并启动 C# 插件，同时监听插件 IPC 端点（默认 `<data-root>/ipc/plugin-ipc.sock`（路径超过平台长度上限时回退临时目录，可通过 `--plugin-ipc-endpoint` 覆盖）；环境变量 `STARCLOUD_PLUGIN_IPC_ENDPOINT`、`STARCLOUD_PLUGIN_IPC_TOKEN`、`STARCLOUD_PLUGIN_IPC_TRANSPORT` 分别暴露插件端点、认证令牌和传输方式）。插件握手携带认证令牌，支持 socket 或共享内存高性能通道、断线重连以及幂等操作在重连后的未完成请求重试。C# 插件通过 `Starcloud.Plugin.BasePlugin` 继承并实现 `OnInitializeAsync`/`OnStartAsync`/`OnStopAsync`，插件间的服务调用与事件经由 Zygote 通信中心路由；Zygote 日志写入 `<data-root>/logs/yyyy-MM-dd.log` 并输出到控制台。启动参数与环境变量（`--data-root`、`--channel`、`--zygote`、`--updater`、`STARCLOUD_DATA_ROOT`、`STARCLOUD_ZYGOTE_PATH`、`STARCLOUD_UPDATER_PATH`）见 `Starcloud.KernelCore/Update/KernelStartupOptions.cs`。
+当前 Kernel 会先执行更新检查与门禁判断，满足条件后启动 `--zygote` 指定的 `Starcloud.Zygote` 可执行程序，并通过 Unix Domain Socket 完成 `kernel.hello`/`zygote.ready` 握手；Zygote 随即扫描 `<data-root>/plugins` 下各插件目录的 `plugin.json`，校验 Manifest、解析依赖并启动 C# 插件，同时监听插件 IPC 端点（默认 `<data-root>/ipc/plugin-ipc.sock`（路径超过平台长度上限时回退临时目录，可通过 `--plugin-ipc-endpoint` 覆盖）；环境变量 `STARCLOUD_PLUGIN_IPC_ENDPOINT`、`STARCLOUD_PLUGIN_IPC_TOKEN`、`STARCLOUD_PLUGIN_IPC_TRANSPORT` 分别暴露插件端点、认证令牌和传输方式）。插件握手携带认证令牌，支持 socket 或共享内存高性能通道、断线重连以及幂等操作在重连后的未完成请求重试。C# 插件通过 `Starcloud.Plugin.BasePlugin` 继承并实现 `OnInitializeAsync`/`OnStartAsync`/`OnStopAsync`，插件间的服务调用与事件经由 Zygote 通信中心路由；Kernel 启动 Zygote 时传入 `--no-log-file`，将 Zygote 与插件的 stdout/stderr 聚合进 Kernel 的日志 `<data-root>/logs/yyyy-MM-dd.log` 并同时输出到控制台（见 [ADR-0005](docs/decisions/0005-kernel-log-aggregation.md)）；Zygote 单独运行时仍会自行写该日志文件。启动参数与环境变量（`--data-root`、`--channel`、`--zygote`、`--updater`、`STARCLOUD_DATA_ROOT`、`STARCLOUD_ZYGOTE_PATH`、`STARCLOUD_UPDATER_PATH`）见 `Starcloud.KernelCore/Update/KernelStartupOptions.cs`。
 
 前端插件骨架可通过以下工程单独构建/查看（尚未接入 Zygote）：
 
@@ -201,3 +202,28 @@ dotnet build src/Starcloud.Plugin.UI.Front/Starcloud.Plugin.UI.Front.csproj
 ## 许可证
 
 本项目采用 [MIT License](LICENSE)。
+
+## 插件 Manifest 生成与部署
+
+C# 插件项目应在项目目录中维护唯一的 `plugin.json`。使用生成器创建 Manifest：
+
+```bash
+bash scripts/gen-json.sh src/MyPlugin
+```
+
+生成器按当前 Zygote 校验契约检查插件 ID、插件版本、API 版本、依赖 ID 和依赖版本范围。当前支持的插件 API 版本为 `1`。
+
+将项目 Manifest 安装到 Zygote 插件根目录：
+
+```bash
+bash scripts/deploy-plugin-manifest.sh src/MyPlugin /path/to/data/plugins
+```
+
+脚本根据 Manifest 中的插件 ID 写入 `<plugins-root>/<plugin-id>/plugin.json`。默认拒绝覆盖已有文件；更新时显式传入 `--force`：
+
+```bash
+bash scripts/deploy-plugin-manifest.sh src/MyPlugin /path/to/data/plugins --force
+```
+
+该脚本只部署 Manifest，不构建或复制插件程序集及其依赖。对于 .NET 插件，仍需将构建/发布输出部署到同一插件目录，并确保 `runtime.entry` 指向实际 DLL。脚本测试由 `bash scripts/tests/plugin-manifest-scripts.test.sh` 执行，并已纳入 `scripts/verify.sh`。
+

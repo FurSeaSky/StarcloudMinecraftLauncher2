@@ -9,7 +9,7 @@ namespace Starcloud.KernelCore.Tests;
 
 internal static class UpdateManifestTestHelper
 {
-    public const string Platform = "linux-x64";
+    public static string Platform => PlatformInfo.Current;
 
     public static (string PublicKeyHex, string Json, string Signature) CreateSignedManifest(
         UpdateManifest manifest,
@@ -39,7 +39,7 @@ internal static class UpdateManifestTestHelper
         string downloadUrl = "https://updates.example.test/kernel-2.0.0.zip",
         string sha256 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         long size = 100,
-        string targetPlatform = Platform) => new(
+        string? targetPlatform = null) => new(
         version,
         UpdateComponent.Kernel,
         severity,
@@ -48,7 +48,7 @@ internal static class UpdateManifestTestHelper
         sha256,
         size,
         "notes",
-        targetPlatform);
+        targetPlatform ?? Platform);
 
     public static byte[] CreateZipBytes(params (string Path, string Content)[] entries)
     {
@@ -69,11 +69,14 @@ internal static class UpdateManifestTestHelper
     public static string Sha256Hex(byte[] bytes) =>
         Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
 
-    public static string HelperExecutablePath()
-    {
-        var path = Path.Combine(AppContext.BaseDirectory, "Starcloud.KernelCore.Tests.Helper");
-        return File.Exists(path) ? path : path + ".exe";
-    }
+    public static string HelperExecutablePath() =>
+        Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet";
+
+    public static string HelperAssemblyPath() =>
+        Path.Combine(AppContext.BaseDirectory, "Starcloud.KernelCore.Tests.Helper.dll");
+
+    public static string[] HelperArguments(params string[] arguments) =>
+        new[] { HelperAssemblyPath() }.Concat(arguments).ToArray();
 
     public static string UpdaterExecutablePath()
     {

@@ -14,6 +14,14 @@ public sealed class ZygoteProcessSupervisor
     private const int MaxDiagnosticChars = 4096;
     private static readonly TimeSpan BestEffortTimeout = TimeSpan.FromSeconds(5);
 
+    private readonly Action<ZygoteProcessOutputLine>? _output;
+    private int _outputFailureReported;
+
+    public ZygoteProcessSupervisor(Action<ZygoteProcessOutputLine>? output = null)
+    {
+        _output = output;
+    }
+
     public async Task<ZygoteLaunchResult> StartAsync(
         ZygoteStartOptions options,
         CancellationToken cancellationToken = default)
@@ -93,8 +101,8 @@ public sealed class ZygoteProcessSupervisor
         startupCts.CancelAfter(options.EffectiveStartupTimeout);
 
         var stderrBuffer = new BoundedTextBuffer(MaxDiagnosticChars);
-        var stderrTask = DrainAsync(process.StandardError, stderrBuffer, lifetimeCts.Token);
-        var stdoutTask = DrainAsync(process.StandardOutput, null, lifetimeCts.Token);
+        var stderrTask = DrainAsync(process.StandardError, stderrBuffer, isStandardError: true, lifetimeCts.Token);
+        var stdoutTask = DrainAsync(process.StandardOutput, null, isStandardError: false, lifetimeCts.Token);
 
         IpcSocketConnection? connection = null;
         try
@@ -112,14 +120,17 @@ public sealed class ZygoteProcessSupervisor
 
                 startupCts.Cancel();
                 var exitCode = process.HasExited ? process.ExitCode : (int?)null;
-                var stderr = await ReadDiagnosticsAsync(stderrTask, stderrBuffer).ConfigureAwait(false);
+
+                // WaitForExitAsync only confirms process termination; redirected pipe readers may
+                // still have buffered output to consume. Let both readers reach EOF before cancelling.
+                await BestEffortAsync(Task.WhenAll(stdoutTask, stderrTask)).ConfigureAwait(false);
+                lifetimeCts.Cancel();
+                var stderr = stderrBuffer.ToString();
                 var error = string.IsNullOrWhiteSpace(stderr)
                     ? "Zygote exited before IPC handshake."
                     : $"Zygote exited before IPC handshake: {stderr}";
-                lifetimeCts.Cancel();
                 await ObserveAsync(acceptTask).ConfigureAwait(false);
                 await ObserveAsync(exitTask).ConfigureAwait(false);
-                await BestEffortAsync(Task.WhenAll(stdoutTask, stderrTask)).ConfigureAwait(false);
                 await server.DisposeAsync().ConfigureAwait(false);
                 startupCts.Dispose();
                 lifetimeCts.Dispose();
@@ -180,19 +191,18 @@ public sealed class ZygoteProcessSupervisor
         }
     }
 
-    private static async Task<string> ReadDiagnosticsAsync(Task stderrTask, BoundedTextBuffer buffer)
-    {
-        await BestEffortAsync(stderrTask).ConfigureAwait(false);
-        return buffer.ToString();
-    }
-
-    private static async Task DrainAsync(StreamReader reader, BoundedTextBuffer? buffer, CancellationToken cancellationToken)
+    private async Task DrainAsync(
+        StreamReader reader,
+        BoundedTextBuffer? buffer,
+        bool isStandardError,
+        CancellationToken cancellationToken)
     {
         try
         {
             while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
             {
                 buffer?.Append(line + Environment.NewLine);
+                ForwardOutputSafely(new ZygoteProcessOutputLine(line, isStandardError));
             }
         }
         catch (OperationCanceledException)
@@ -206,6 +216,36 @@ public sealed class ZygoteProcessSupervisor
         catch (IOException)
         {
             // 子进程管道关闭。
+        }
+    }
+
+    private void ForwardOutputSafely(ZygoteProcessOutputLine line)
+    {
+        if (_output is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _output(line);
+        }
+        catch (Exception ex)
+        {
+            // 日志接收端故障不能停止排空子进程管道，否则可能反向阻塞 Zygote。
+            if (Interlocked.Exchange(ref _outputFailureReported, 1) == 0)
+            {
+                try
+                {
+                    Console.Error.WriteLine(
+                        $"[ZygoteProcessSupervisor] 输出转发回调失败（后续同类错误不再重复输出）：{ex}");
+                }
+                catch (Exception diagnosticException) when (
+                    diagnosticException is IOException or ObjectDisposedException)
+                {
+                    Interlocked.Exchange(ref _outputFailureReported, 2);
+                }
+            }
         }
     }
 

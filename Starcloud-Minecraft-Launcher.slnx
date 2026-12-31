@@ -5,6 +5,7 @@
     <Project Path="src/Starcloud.KernelEntry/Starcloud.KernelEntry.csproj" />
     <Project Path="src/Starcloud.Plugin.Abstractions/Starcloud.Plugin.Abstractions.csproj" />
     <Project Path="src/Starcloud.Plugin.BasePlugin/Starcloud.Plugin.BasePlugin.csproj" />
+    <Project Path="src/Starcloud.Plugin.TestPlugin/Starcloud.Plugin.TestPlugin.csproj" />
     <Project Path="src/Starcloud.Plugin.UI.Front/Starcloud.Plugin.UI.Front.csproj" />
     <Project Path="src/Starcloud.Updater/Starcloud.Updater.csproj" />
     <Project Path="src/Starcloud.Updater.Contracts/Starcloud.Updater.Contracts.csproj" />

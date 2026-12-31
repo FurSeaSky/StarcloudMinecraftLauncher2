@@ -18,6 +18,34 @@ public sealed class StartupOptionsTests
     }
 
     [Fact]
+    public void NoLogFileFlagDisablesZygoteFileLogging()
+    {
+        var args = new[]
+        {
+            "--data-root", Path.GetTempPath(),
+            "--ipc-endpoint", "/tmp/starcloud-kernel.sock",
+            "--no-log-file",
+        };
+
+        Assert.True(ZygoteStartupOptions.TryParse(args, out var options, out var error));
+        Assert.Null(error);
+        Assert.False(options!.WriteLogFile);
+    }
+
+    [Fact]
+    public void WriteLogFileIsEnabledByDefault()
+    {
+        var args = new[]
+        {
+            "--data-root", Path.GetTempPath(),
+            "--ipc-endpoint", "/tmp/starcloud-kernel.sock",
+        };
+
+        Assert.True(ZygoteStartupOptions.TryParse(args, out var options, out _));
+        Assert.True(options!.WriteLogFile);
+    }
+
+    [Fact]
     public void ExplicitTooLongPluginEndpointIsRejected()
     {
         var endpoint = "/" + new string('b', 120) + "/plugin.sock";

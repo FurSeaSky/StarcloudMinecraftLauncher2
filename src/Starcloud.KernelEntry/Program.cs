@@ -1,6 +1,7 @@
 using Starcloud.KernelCore.consts;
 using Starcloud.KernelCore.dto;
 using Starcloud.KernelCore.Update;
+using Starcloud.Zygote.Contracts.dto;
 using Starcloud.Logger;
 using Starcloud.Logger.dto;
 using Starcloud.Logger.@enum;
@@ -41,42 +42,58 @@ internal static class Program
     }
     public static async Task<int> Main(string[] args)
     {
-        LoggerOptions loggerOptions = new LoggerOptions()
+        var logger = Logger.Logger.Instance;
+        // 参数解析前还不知道 dataRoot，先只输出控制台。
+        logger.Configure(new LoggerOptions
         {
             WriteToConsole = true,
             MinimumLevel = LogLevel.Trace,
             WriteToFile = false
-        };
-        Logger.Logger.Instance.Configure(loggerOptions);
+        });
         var options = ParseArgs(args);
         if (options is null) return KernelExitCodes.InvalidArguments;
-        Logger.Logger.Instance.Debug("Start Kernel Entry");
-        
+
+        logger.Configure(new LoggerOptions
+        {
+            WriteToConsole = true,
+            MinimumLevel = LogLevel.Trace,
+            WriteToFile = true,
+            LogDirectory = Path.Combine(options.DataRoot, "logs"),
+        });
+        logger.Debug("Start Kernel Entry");
+
         using CancellationTokenSource cts = SetCancelledToken();
-        Logger.Logger.Instance.Debug("CancelledToken set success");
-        
-        void Log(string message) => Logger.Logger.Instance.Info(message);
-        KernelLauncher kernelLauncher = KernelLauncher.CreateDefault(options, Log);
-        
-        KernelLaunchResult result;
+        logger.Debug("CancelledToken set success");
+
+        void Log(string message) => logger.Info(message);
+        void ForwardZygoteOutput(ZygoteProcessOutputLine line) =>
+            logger.LogRaw(line.IsStandardError ? LogLevel.Error : LogLevel.Info, line.Text);
+
+        int exitCode;
         try
         {
-            result = await kernelLauncher.RunAsync(cts.Token);
+            KernelLauncher kernelLauncher = KernelLauncher.CreateDefault(options, Log, ForwardZygoteOutput);
+            KernelLaunchResult result = await kernelLauncher.RunAsync(cts.Token);
+            if (result.Error is not null)
+            {
+                logger.Warn(result.Error);
+            }
+            exitCode = KernelExitCodes.FromOutcome(result.Outcome);
         }
         catch (OperationCanceledException)
         {
-            return KernelExitCodes.Cancelled;
+            exitCode = KernelExitCodes.Cancelled;
         }
         catch (Exception e)
         {
-            Logger.Logger.Instance.Error("Kernel run failed.", e);
-            return KernelExitCodes.ZygoteExitedUnexpectedly;
+            logger.Error("Kernel run failed.", e);
+            exitCode = KernelExitCodes.ZygoteExitedUnexpectedly;
+        }
+        finally
+        {
+            await logger.FlushAsync();
         }
 
-        if (result.Error is not null)
-        {
-            Logger.Logger.Instance.Warn(result.Error);
-        }
-        return KernelExitCodes.FromOutcome(result.Outcome);
+        return exitCode;
     }
 }

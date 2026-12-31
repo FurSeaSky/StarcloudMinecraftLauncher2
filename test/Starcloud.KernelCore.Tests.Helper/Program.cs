@@ -9,14 +9,22 @@ internal static class Program
 {
     public static async Task<int> Main(string[] args)
     {
-        var mode = args.Length > 0 ? args[0] : "never-ready";
+        var mode = Environment.GetEnvironmentVariable("STARCLOUD_TEST_HELPER_MODE") ?? (args.Length > 0 ? args[0] : "never-ready");
         var endpoint = ReadOption(args, "--ipc-endpoint");
 
         switch (mode)
         {
             case "exit-before-ready":
+                Console.WriteLine("stdout-before-ready");
                 Console.Error.WriteLine("boom");
                 return 3;
+            case "callback-throws":
+                for (var i = 0; i < 20_000; i++)
+                {
+                    Console.WriteLine($"stdout-line-{i:D5}");
+                }
+                Console.Error.WriteLine("callback-throws-completed");
+                return 4;
             case "never-ready":
                 await Task.Delay(Timeout.Infinite);
                 return 0;

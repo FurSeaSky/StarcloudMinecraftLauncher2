@@ -1,3 +1,4 @@
+using Starcloud.Ipc;
 using Starcloud.Zygote.Core.Tests;
 using Starcloud.Zygote.Discovery;
 using Starcloud.Zygote.Manifest;
@@ -76,7 +77,10 @@ public sealed class ManifestAndDiscoveryTests
 
     internal static string CreateTempDir()
     {
-        var path = Path.Combine(Path.GetTempPath(), "starcloud-zygote-test-" + Guid.NewGuid().ToString("N"));
+        // Derive test roots from the same portable short-path policy as IPC endpoints.
+        // This avoids macOS TMPDIR paths exceeding sockaddr_un limits and avoids /tmp symlinks.
+        var socketPath = IpcSocketPath.CreateTemporary("sc-test");
+        var path = Path.ChangeExtension(socketPath, ".dir");
         Directory.CreateDirectory(path);
         return path;
     }

@@ -1,0 +1,158 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Release verification (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            name: Linux
+          - os: windows-latest
+            name: Windows
+          - os: macos-latest
+            name: macOS
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+          cache: true
+          cache-dependency-path: '**/*.csproj'
+
+      - name: Restore
+        run: dotnet restore Starcloud-Minecraft-Launcher.slnx --nologo
+
+      - name: Build
+        run: dotnet build Starcloud-Minecraft-Launcher.slnx -c Release --no-restore --nologo
+
+      - name: Run the shared unit and integration test suite
+        run: dotnet test Starcloud-Minecraft-Launcher.slnx -c Release --no-build --no-restore --nologo --blame-hang-timeout 3m --blame-hang-dump-type none --logger "trx;LogFileName=${{ matrix.name }}-tests.trx"
+
+      - name: Install Linux script dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y jq
+
+      - name: Run Linux process and deployment integration gates
+        if: runner.os == 'Linux'
+        run: |
+          bash scripts/tests/plugin-manifest-scripts.test.sh
+          bash scripts/tests/deploy-plugin.test.sh
+
+  package:
+    name: Package ${{ matrix.rid }}
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            rid: linux-x64
+            archive: tar.gz
+          - os: windows-latest
+            rid: win-x64
+            archive: zip
+          - os: macos-latest
+            rid: osx-arm64
+            archive: tar.gz
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+          cache: true
+          cache-dependency-path: '**/*.csproj'
+
+      - name: Publish self-contained application
+        shell: pwsh
+        run: |
+          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { "0.0.0-ci.$env:GITHUB_RUN_NUMBER" }
+          dotnet publish src/Starcloud.KernelEntry/Starcloud.KernelEntry.csproj -c Release -r ${{ matrix.rid }} --self-contained true --output "artifacts/publish/${{ matrix.rid }}" --nologo -p:Version=$version
+          if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed" }
+          $publishDir = "artifacts/publish/${{ matrix.rid }}"
+          if (!(Test-Path "$publishDir/Starcloud.KernelEntry.dll")) { throw "KernelEntry assembly missing from publish output" }
+          if (!(Test-Path "$publishDir/Starcloud.Zygote.dll")) { throw "Zygote assembly missing from publish output" }
+          $hostName = if ($IsWindows) { "Starcloud.KernelEntry.exe" } else { "Starcloud.KernelEntry" }
+          if (!(Test-Path "$publishDir/$hostName")) { throw "Native app host missing from publish output: $hostName" }
+          Copy-Item README.md, LICENSE -Destination $publishDir
+
+      - name: Create Linux or macOS archive
+        if: runner.os == 'Linux' || runner.os == 'macOS'
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then version="${GITHUB_REF_NAME#v}"; else version="0.0.0-ci.${GITHUB_RUN_NUMBER}"; fi
+          mkdir -p artifacts/dist
+          tar -C "artifacts/publish/${{ matrix.rid }}" -czf "artifacts/dist/StarcloudMinecraftLauncher-$version-${{ matrix.rid }}.tar.gz" .
+
+      - name: Create Windows archive
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { "0.0.0-ci.$env:GITHUB_RUN_NUMBER" }
+          New-Item -ItemType Directory -Force -Path artifacts/dist | Out-Null
+          Compress-Archive -Path "artifacts/publish/${{ matrix.rid }}/*" -DestinationPath "artifacts/dist/StarcloudMinecraftLauncher-$version-${{ matrix.rid }}.zip" -Force
+
+      - name: Generate SHA-256 checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem artifacts/dist -File | Where-Object { $_.Extension -ne '.sha256' } | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($_.Name)" | Out-File -FilePath "$($_.FullName).sha256" -Encoding ascii
+          }
+
+      - name: Upload release package
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.rid }}
+          path: artifacts/dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: package
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all platform packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Publish release and assets
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: release-assets/*

@@ -8,7 +8,7 @@ internal sealed class PluginLoadContext : AssemblyLoadContext
 {
     private static readonly string[] SharedAssemblies =
     {
-        "Starcloud.PlPluginLoadContextugin.Abstractions",
+        "Starcloud.Plugin.Abstractions",
         "Starcloud.Ipc",
     };
 

@@ -37,7 +37,8 @@ public sealed class KernelLauncher
 
     public static KernelLauncher CreateDefault(
         KernelStartupOptions options,
-        Action<string>? log = null)
+        Action<string>? log = null,
+        Action<ZygoteProcessOutputLine>? zygoteOutput = null)
     {
         var http = new HttpClient(new SocketsHttpHandler
         {
@@ -78,6 +79,7 @@ public sealed class KernelLauncher
         {
             ZygoteProcessProtocol.DataRootOption,
             options.DataRoot,
+            ZygoteProcessProtocol.NoLogFileOption,
         };
         var zygoteStartOptions = new ZygoteStartOptions(
             options.ZygoteExecutable,
@@ -94,7 +96,7 @@ public sealed class KernelLauncher
         return new KernelLauncher(
             coordinator,
             recovery,
-            new ZygoteProcessSupervisor(),
+            new ZygoteProcessSupervisor(zygoteOutput),
             zygoteStartOptions,
             handoffContext,
             log);

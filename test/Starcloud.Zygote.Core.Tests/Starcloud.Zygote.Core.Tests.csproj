@@ -17,9 +17,15 @@
     <ProjectReference Include="../../src/Starcloud.Ipc/Starcloud.Ipc.csproj" />
     <ProjectReference Include="../../src/Starcloud.Plugin.Abstractions/Starcloud.Plugin.Abstractions.csproj" />
     <ProjectReference Include="../../src/Starcloud.Plugin.BasePlugin/Starcloud.Plugin.BasePlugin.csproj" />
+    <ProjectReference Include="../../src/Starcloud.Plugin.TestPlugin/Starcloud.Plugin.TestPlugin.csproj" ReferenceOutputAssembly="true" />
     <ProjectReference Include="../../src/Starcloud.Zygote/Starcloud.Zygote.csproj" />
     <ProjectReference Include="../../src/Starcloud.Zygote.Contracts/Starcloud.Zygote.Contracts.csproj" />
     <ProjectReference Include="../Starcloud.Zygote.Core.Tests.HelperPlugin/Starcloud.Zygote.Core.Tests.HelperPlugin.csproj" ReferenceOutputAssembly="true" />
     <ProjectReference Include="../Starcloud.KernelCore.Tests.Helper/Starcloud.KernelCore.Tests.Helper.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../../src/Starcloud.Plugin.TestPlugin/plugin.json"
+          Link="TestPlugin.plugin.json"
+          CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

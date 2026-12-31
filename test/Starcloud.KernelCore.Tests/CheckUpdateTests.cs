@@ -142,14 +142,18 @@ public sealed class CheckUpdateTests
     [Fact]
     public async Task CheckAsync_RejectsIncompatiblePlatform()
     {
-        var manifest = CreateManifest(targetPlatform: "win-x64");
+        // Keep the test independent from the OS hosting the test runner.
+        // The manifest and verifier are evaluated against an explicit platform context.
+        const string currentPlatform = "linux-x64";
+        const string targetPlatform = "win-x64";
+        var manifest = CreateManifest(targetPlatform: targetPlatform);
         var signed = CreateSignedManifest(manifest);
         var checker = new CheckUpdate(
             "https://updates.example.test/latest.json",
             "1.0.0",
             CreateHttp(signed),
             new UpdateVerifier(signed.PublicKeyHex),
-            Platform);
+            currentPlatform);
 
         var result = await checker.CheckAsync();
 

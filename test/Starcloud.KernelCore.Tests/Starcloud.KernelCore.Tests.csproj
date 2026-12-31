@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Starcloud.KernelCore/Starcloud.KernelCore.csproj" />
+    <ProjectReference Include="../../src/Starcloud.KernelEntry/Starcloud.KernelEntry.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../src/Starcloud.Zygote.Contracts/Starcloud.Zygote.Contracts.csproj" />
     <ProjectReference Include="../../src/Starcloud.Updater/Starcloud.Updater.csproj" />
     <ProjectReference Include="../Starcloud.KernelCore.Tests.Helper/Starcloud.KernelCore.Tests.Helper.csproj" />
