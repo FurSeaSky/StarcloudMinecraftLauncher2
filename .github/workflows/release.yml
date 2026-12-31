@@ -45,6 +45,9 @@ jobs:
       - name: Build
         run: dotnet build Starcloud-Minecraft-Launcher.slnx -c Release --no-restore --nologo
 
+      - name: Verify C# formatting
+        run: dotnet format whitespace Starcloud-Minecraft-Launcher.slnx --verify-no-changes --no-restore
+
       - name: Run the shared unit and integration test suite
         run: dotnet test Starcloud-Minecraft-Launcher.slnx -c Release --no-build --no-restore --nologo --blame-hang-timeout 3m --blame-hang-dump-type none --logger "trx;LogFileName=${{ matrix.name }}-tests.trx"
 
