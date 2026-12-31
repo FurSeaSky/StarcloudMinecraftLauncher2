@@ -44,6 +44,8 @@ public sealed class SharedMemoryIpcReliabilityTests
     }
 
     [UnixFact]
+    [SupportedOSPlatform("linux")]
+    [SupportedOSPlatform("macos")]
     public async Task SocketServer_RestrictsEndpointAndDirectoryPermissions()
     {
         var root = CreateShortTempDir();
@@ -61,6 +63,8 @@ public sealed class SharedMemoryIpcReliabilityTests
     }
 
     [UnixFact]
+    [SupportedOSPlatform("linux")]
+    [SupportedOSPlatform("macos")]
     public async Task CreateServer_RestrictsPermissionsOfExistingDirectory()
     {
         var root = ManifestAndDiscoveryTests.CreateTempDir();
@@ -79,6 +83,8 @@ public sealed class SharedMemoryIpcReliabilityTests
     }
 
     [UnixFact]
+    [SupportedOSPlatform("linux")]
+    [SupportedOSPlatform("macos")]
     public void IpcServers_RejectSymlinkedPrivateDirectory()
     {
         var root = CreateShortTempDir();
