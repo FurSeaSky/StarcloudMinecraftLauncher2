@@ -13,12 +13,11 @@ The shared verification job runs on all supported CI operating systems:
 | `windows-latest` | Restore, Release build, complete .NET unit/integration suite |
 | `macos-latest` | Restore, Release build, complete .NET unit/integration suite |
 
-The .NET test suite is not filtered by operating system. A test that needs to
-exercise a specific platform must inject an explicit platform context or use a
-platform contract fixture; it must not infer its expected result from the host
-running the test. Platform-specific implementation tests are allowed only for
-genuine operating-system capabilities, while shared behavior remains covered
-by the same contracts on every runner.
+The shared .NET test suite runs on every runner. Tests that require Unix file
+permissions or Unix symbolic-link semantics use `UnixFactAttribute`; on Windows
+xUnit reports them as skipped instead of counting an early-return no-op as
+passed. Shared behavior remains covered by the same contracts on every runner.
+The active test-project list is documented in `docs/testing-scope.md`.
 
 Every runner also executes the same KernelEntry process integration
 contracts through `.NET ProcessStartInfo`. The tests launch the real
@@ -31,11 +30,18 @@ Each runner additionally performs a self-contained publish smoke test for its
 native RID and verifies that the publish output contains the KernelEntry
 assembly, Zygote assembly, and native apphost.
 
-Linux additionally runs the existing shell-based plugin Manifest generation
-and deployment script tests. These remain supplementary checks for the
-deployment scripts themselves, not substitutes for the shared .NET contracts.
-The local `scripts/verify.sh` remains a Linux maintenance script and no
-longer owns KernelEntry process lifecycle coverage.
+Linux additionally runs the shell-based plugin Manifest generation and
+deployment script tests. Missing `jq` is a hard failure; the test script must
+not silently return success when a required test dependency is absent.
+
+Every CI runner validates that both active test projects produce a non-empty
+TRX report. Missing reports, zero-test reports, inconsistent counters, or
+failed tests fail the job. Reports are uploaded as required artifacts rather
+than silently ignored.
+
+C# whitespace formatting is verified across the solution in CI, release
+verification, and `scripts/verify.sh`. The local script remains a Linux
+maintenance script and does not own KernelEntry process lifecycle coverage.
 
 ## Release packaging
 
