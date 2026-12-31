@@ -42,6 +42,10 @@ jobs:
       - name: Restore
         run: dotnet restore Starcloud-Minecraft-Launcher.slnx --nologo
 
+      - name: Validate test project registration
+        shell: bash
+        run: bash scripts/check-test-scope.sh
+
       - name: Build
         run: dotnet build Starcloud-Minecraft-Launcher.slnx -c Release --no-restore --nologo
 
