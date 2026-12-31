@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using Starcloud.Zygote.Bootstrap;
 using Starcloud.Zygote.Manifest;
 using Starcloud.Zygote.dto;
@@ -69,6 +70,8 @@ public sealed class PathSecurityTests
     }
 
     [UnixFact]
+    [SupportedOSPlatform("linux")]
+    [SupportedOSPlatform("macos")]
     public async Task Initialize_RejectsSymlinkEntryPointingOutsidePluginDirectory()
     {
         var root = ManifestAndDiscoveryTests.CreateTempDir();
