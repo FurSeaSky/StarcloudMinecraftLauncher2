@@ -104,7 +104,7 @@ IPC 传输技术与序列化格式、插件 Manifest 最终 Schema、插件包�
 
 说明：
 
-- 解决方案当前只登记上述工程。仓库中仍残留若干未登记、未参与构建的历史目录（例如 `src/Starcloud.Kernel/` 与部分旧 `test/` 目录），它们不是当前解决方案的一部分，也不应作为实现依据。
+- 解决方案当前只登记上述工程。部分历史源码目录（例如 `src/Starcloud.Kernel/`）仍可能留存，但不属于当前构建目标，也不应作为新架构实现依据。旧的未登记测试工程已清理；测试工程范围以 [测试套件范围](docs/testing-scope.md) 为准。
 - `Starcloud.KernelCore` 不直接引用 `Starcloud.Zygote` 实现工程，跨进程契约通过 `Starcloud.Zygote.Contracts` / `Starcloud.Updater.Contracts` 传递；详见 ADR-0001。
 - Kernel 更新检查、强制门禁与独立更新器事务的当前实现边界见 ADR-0002；Kernel↔Zygote 与插件 IPC 的传输与协议决策见 ADR-0003（Unix Domain Socket + 长度前缀 JSON 帧）。尚未实现的 TBD 内容（离线缓存策略、完整监督重启、JS/Python Runtime、前端接入等）不在本文档中描述为已完成。
 
@@ -185,6 +185,7 @@ dotnet build src/Starcloud.Plugin.UI.Front/Starcloud.Plugin.UI.Front.csproj
 - [项目架构说明](docs/项目架构说明.md)：目标架构、进程边界、组件职责、插件生命周期和 TBD 清单。
 - [AGENTS.md](AGENTS.md)：适用于人类开发者和代码 Agent 的硬性工程约束与架构规范。
 - [CONTRIBUTING.md](CONTRIBUTING.md)：分支、Commit、Pull Request 与合并流程。
+- [测试套件范围](docs/testing-scope.md)：CI 实际执行的测试工程、Helper 工程和平台专项测试约束。
 - [架构决策记录（ADR）](docs/decisions/README.md)：重要架构决策的记录方式与模板。
   - [ADR-0001: Kernel 与 Zygote 的进程边界与启动契约](docs/decisions/0001-process-boundaries.md)
   - [ADR-0002: Kernel 更新检查门禁与独立更新器事务](docs/decisions/0002-kernel-update-gate.md)

@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Runtime.Versioning;
 using Starcloud.Ipc;
 using Starcloud.Ipc.consts;
 using Starcloud.Ipc.enums;
@@ -24,14 +25,11 @@ public sealed class SharedMemoryIpcReliabilityTests
     private const long ClientReadOffset = 136;
     private const string HelperExecutableName = "Starcloud.KernelCore.Tests.Helper";
 
-    [Fact]
+    [UnixFact]
+    [SupportedOSPlatform("linux")]
+    [SupportedOSPlatform("macos")]
     public async Task CreateServer_RestrictsDirectoryAndFilePermissions()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         var root = ManifestAndDiscoveryTests.CreateTempDir();
         var ipcDir = Path.Combine(root, "ipc");
         var path = Path.Combine(ipcDir, "channel.smem");
@@ -45,14 +43,11 @@ public sealed class SharedMemoryIpcReliabilityTests
             File.GetUnixFileMode(path));
     }
 
-    [Fact]
+    [UnixFact]
+    [SupportedOSPlatform("linux")]
+    [SupportedOSPlatform("macos")]
     public async Task SocketServer_RestrictsEndpointAndDirectoryPermissions()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         var root = CreateShortTempDir();
         var ipcDir = Path.Combine(root, "ipc");
         var endpoint = Path.Combine(ipcDir, "plugin.sock");
@@ -67,14 +62,11 @@ public sealed class SharedMemoryIpcReliabilityTests
             File.GetUnixFileMode(endpoint));
     }
 
-    [Fact]
+    [UnixFact]
+    [SupportedOSPlatform("linux")]
+    [SupportedOSPlatform("macos")]
     public async Task CreateServer_RestrictsPermissionsOfExistingDirectory()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         var root = ManifestAndDiscoveryTests.CreateTempDir();
         var ipcDir = Path.Combine(root, "ipc");
         Directory.CreateDirectory(ipcDir);
@@ -90,14 +82,11 @@ public sealed class SharedMemoryIpcReliabilityTests
             File.GetUnixFileMode(ipcDir));
     }
 
-    [Fact]
+    [UnixFact]
+    [SupportedOSPlatform("linux")]
+    [SupportedOSPlatform("macos")]
     public void IpcServers_RejectSymlinkedPrivateDirectory()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         var root = CreateShortTempDir();
         var realDirectory = Path.Combine(root, "real-ipc");
         Directory.CreateDirectory(realDirectory);

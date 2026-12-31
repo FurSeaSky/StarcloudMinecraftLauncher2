@@ -53,7 +53,7 @@ public sealed class ZygoteHost : IAsyncDisposable
     public void Initialize()
     {
         _logger.Info($"开始插件发现，数据目录：{_options.DataRoot}。");
-        _logger.Debug($"插件目录：{( _options.PluginDirectories.Count == 0 ? "无" : string.Join(", ", _options.PluginDirectories))}");
+        _logger.Debug($"插件目录：{(_options.PluginDirectories.Count == 0 ? "无" : string.Join(", ", _options.PluginDirectories))}");
 
         var discovered = _discovery.Discover(_options.PluginDirectories);
         _logger.Debug($"扫描到 {discovered.Count} 个插件目录。");

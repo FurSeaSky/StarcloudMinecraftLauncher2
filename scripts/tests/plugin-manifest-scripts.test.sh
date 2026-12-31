@@ -6,8 +6,8 @@ DEPLOYER="$ROOT/scripts/deploy-plugin-manifest.sh"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 command -v jq >/dev/null 2>&1 || {
-    echo "[SKIP] jq 未安装，跳过 Manifest 脚本测试。"
-    exit 0
+    echo "[FAIL] jq 未安装，无法执行 Manifest 脚本测试。" >&2
+    exit 1
 }
 pass() { printf '[PASS] %s\n' "$1"; }
 fail() { printf '[FAIL] %s\n' "$1" >&2; exit 1; }

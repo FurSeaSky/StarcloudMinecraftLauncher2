@@ -156,15 +156,15 @@ public sealed class UpdateCoordinator
     private static string DescribeDecision(
         UpdateGateDecision decision,
         UpdateCheckResult checkResult) => decision.Status switch
-    {
-        UpdateCheckStatus.UpToDate =>
-            $"更新检查完成：当前版本已是最新（{decision.Reason}）。",
-        UpdateCheckStatus.UpdateAvailable =>
-            $"更新检查完成：存在可选更新 {checkResult.Manifest?.Version}（{decision.Reason}）。",
-        UpdateCheckStatus.MandatoryUpdate =>
-            $"更新检查完成：存在强制更新 {checkResult.Manifest?.Version ?? "-"}（{decision.Reason}）。",
-        UpdateCheckStatus.Failed =>
-            $"更新检查失败（{decision.Reason}）。",
-        _ => $"更新检查状态：{decision.Status}（{decision.Reason}）。",
-    };
+        {
+            UpdateCheckStatus.UpToDate =>
+                $"更新检查完成：当前版本已是最新（{decision.Reason}）。",
+            UpdateCheckStatus.UpdateAvailable =>
+                $"更新检查完成：存在可选更新 {checkResult.Manifest?.Version}（{decision.Reason}）。",
+            UpdateCheckStatus.MandatoryUpdate =>
+                $"更新检查完成：存在强制更新 {checkResult.Manifest?.Version ?? "-"}（{decision.Reason}）。",
+            UpdateCheckStatus.Failed =>
+                $"更新检查失败（{decision.Reason}）。",
+            _ => $"更新检查状态：{decision.Status}（{decision.Reason}）。",
+        };
 }

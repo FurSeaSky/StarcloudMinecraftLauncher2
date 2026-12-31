@@ -9,7 +9,7 @@ public class PluginEntry
     {
         return [""];
     }
-    
+
     [STAThread]
     public int PluginMain()
     {

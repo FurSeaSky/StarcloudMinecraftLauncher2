@@ -106,7 +106,7 @@ public sealed class Dialog
             MinWidth = 80,
             IsDefault = true
         };
-        
+
         confirmButton.Click += (_, _) => window.Close(true);
 
         var buttons = new StackPanel

@@ -13,8 +13,12 @@ dotnet build Starcloud-Minecraft-Launcher.slnx -c Debug --nologo -v q
 pass "dotnet build 成功"
 
 echo "== 1.1 C# 格式检查 =="
-dotnet format whitespace Starcloud-Minecraft-Launcher.slnx --verify-no-changes --no-restore --include test/Starcloud.Zygote.Core.Tests/PluginIpcEndToEndTests.cs
-pass "新增 IPC 集成测试格式检查通过"
+dotnet format whitespace Starcloud-Minecraft-Launcher.slnx --verify-no-changes --no-restore
+pass "解决方案 C# 格式检查通过"
+
+echo "== 1.2 测试工程登记检查 =="
+bash scripts/check-test-scope.sh
+pass "测试工程全部登记在 Solution"
 
 echo "== 2. 单元测试 =="
 timeout --signal=TERM --kill-after=10s 180s dotnet test Starcloud-Minecraft-Launcher.slnx -c Debug --no-build --nologo
